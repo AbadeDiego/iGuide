@@ -23,7 +23,9 @@ npm run build
 npm start
 ```
 
-As migrações criam a tabela e carregam as 13 histórias e as dez referências complementares na primeira execução. O Prisma registra as migrações aplicadas, preservando edições posteriores ao executar novamente. Se já tiver PostgreSQL, configure a conexão em `DATABASE_URL` e pule o passo do Compose. Os valores do exemplo são para desenvolvimento local.
+Antes de executar os comandos de inicialização, preencha `POSTGRES_PASSWORD` e `DATABASE_URL` no arquivo `backend-nest/.env`. Configure a conexão PostgreSQL com o usuário `iguide`, o banco `iguide` e a mesma senha definida em `POSTGRES_PASSWORD`.
+
+As migrações criam a tabela e carregam as 13 histórias e as dez referências complementares na primeira execução. O Prisma registra as migrações aplicadas, preservando edições posteriores ao executar novamente. Se já tiver PostgreSQL, configure a conexão em `DATABASE_URL` e pule o passo do Compose. O arquivo `.env.example` fornece os nomes das variáveis para configuração local.
 
 | Requisição | Resposta |
 |---|---|

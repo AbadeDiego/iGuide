@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "iGuide Cabrobó",
+    "slug": "iguide-cabrobo",
+    "scheme": "iguidecabrobo",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "br.com.iguide.cabrobo",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "br.com.iguide.cabrobo",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0C1042"
+      }
+    },
+    "web": {
+      "name": "iGuide Cabrobó",
+      "shortName": "iGuide",
+      "lang": "pt-BR",
+      "favicon": "./assets/icon.png"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O iGuide usa sua localização para identificar histórias próximas.",
+          "locationAlwaysAndWhenInUsePermission": "O iGuide usa sua localização durante a exploração para avisar quando você passar perto de uma história, inclusive com a tela apagada.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0C1042"
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-asset"
+    ]
+  }
+}

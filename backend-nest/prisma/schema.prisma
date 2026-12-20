@@ -1,0 +1,27 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Story {
+  id               String @id
+  displayOrder     Int    @unique
+  name             String
+  title            String
+  category         String
+  latitude         Float?
+  longitude        Float?
+  radius           Int?
+  photoDescription String
+  summary          String
+  curiosity        String
+  transcript       String
+  videoUrl         String?
+  videoDescription String?
+
+  @@map("stories")
+}

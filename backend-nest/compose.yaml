@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: iguide
+      POSTGRES_USER: iguide
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure o arquivo .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - iguide_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U iguide -d iguide"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  iguide_postgres:

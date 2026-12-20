@@ -1,0 +1,26 @@
+{
+  "name": "iguide-cabrobo-api",
+  "version": "0.1.0",
+  "private": true,
+  "engines": { "node": ">=22.11.0 <25" },
+  "scripts": {
+    "generate": "prisma generate",
+    "migrate": "prisma migrate deploy",
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "start": "node --env-file-if-exists=.env dist/main.js",
+    "dev": "npm run build && npm start"
+  },
+  "dependencies": {
+    "@nestjs/common": "11.1.6",
+    "@nestjs/core": "11.1.6",
+    "@nestjs/platform-express": "11.1.6",
+    "@prisma/client": "6.19.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "prisma": "6.19.0",
+    "typescript": "5.8.3"
+  }
+}
