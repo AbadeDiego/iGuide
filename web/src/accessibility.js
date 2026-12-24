@@ -1,3 +1,4 @@
+import { openLibras } from "./vlibras.js";
 import { get, put } from "./catalog.js";
 import { descriptions } from "./descriptions.js";
 import { cues } from "./cues.js";
@@ -33,22 +34,22 @@ document.addEventListener("click", (e) => {
     put("iguide." + key, preferences[key]);
     updatePreferences();
   }
-  if (e.target.closest('a[href^="/libras.html"]')) {
+  if (e.target.closest(".librasLink")) {
     activePlayer?.pause();
     stopDescription();
     panel.close();
+    openLibras();
   }
 });
 window.addEventListener("pagehide", () => stopDescription());
 updatePreferences();
 
-export function clearAccess(place) {
+export function clearAccess() {
   listeners?.abort();
   stopDescription();
   activePlayer = null;
   refresh = stopDescription = () => {};
-  panel.querySelector("a").href =
-    "/libras.html" + (place ? "#" + place.id : "");
+  document.querySelector("#guideLibrasStatus").textContent = "";
 }
 
 // O relógio do áudio também acompanha pausas, saltos e mudanças de velocidade.

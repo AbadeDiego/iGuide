@@ -106,18 +106,31 @@ with sync_playwright() as pw:
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     # O catálogo em texto continua acessível mesmo sem o tradutor.
     context.set_offline(True)
-    with page.expect_popup() as popup:
-        page.click('.librasLink')
-    reader = popup.value
-    expect(reader.locator('#place option')).to_have_count(23)
-    expect(reader.locator('#place')).to_have_value('matriz')
-    reader.click('#activate')
-    expect(reader.locator('#service')).to_contain_text('indisponível')
-    reader.select_option('#place','ponte')
-    expect(reader.locator('article h2')).to_contain_text('Ponte')
-    assert reader.evaluate('document.documentElement.scrollWidth <= innerWidth')
-    reader.close()
+    address = page.url
+    page.click('main .librasLink')
+    expect(page.locator('#librasStatus')).to_contain_text('indisponível')
+    expect(page.locator('#transcript p').first).to_be_visible()
+    assert len(context.pages) == 1 and page.url == address
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     context.set_offline(False)
+    # O teste usa um substituto local para o script remoto, sem enviar texto.
+    page.route('https://vlibras.gov.br/app/vlibras-plugin.js', lambda route: route.fulfill(
+        content_type='text/javascript',
+        body="""window.VLibras = {Widget: function() {}};
+        window.VLibrasWidget = {open: () => window.opens = (window.opens || 0)+1};"""))
+    page.click('main .librasLink')
+    expect(page.locator('#librasStatus')).to_contain_text('avatar')
+    assert page.evaluate('window.opens') == 1
+    page.click('#access')
+    page.click('#accessPanel .librasLink')
+    expect(page.locator('#accessPanel')).not_to_be_visible()
+    assert page.evaluate('window.opens') == 2
+    assert len(context.pages) == 1 and page.url == address
+    assert page.evaluate('document.querySelectorAll("script[src*=vlibras-plugin]").length') == 1
+    page.evaluate("location.hash='local/ilha-grande'")
+    page.click('main .librasLink')
+    expect(page.locator('#librasStatus')).to_contain_text('avatar')
+    assert len(context.pages) == 1
     assert not errors,errors
     print('OK: telas, fotos, salvos, mapa, áudio, GPS, modo offline e permissão negada')
     browser.close()

@@ -17,7 +17,7 @@ Para publicar no Coolify com API e PostgreSQL, selecione Docker Compose e `/comp
 
 - As legendas vêm ativadas no carrossel, em **Conhecer** e em **Salvos**. O botão de acessibilidade do cabeçalho permite desligá-las e ampliar os textos de leitura. As preferências ficam no navegador.
 - Em **Conhecer**, **Audiodescrição** pausa a história e lê a descrição da imagem com a voz em português do dispositivo. O texto fica disponível em **Descrição da imagem** mesmo sem voz instalada. As descrições se referem às imagens exibidas, inclusive às reconstruções ilustrativas.
-- **Libras** abre uma página de leitura com os 23 atrativos. Use **Ativar VLibras**, abra o botão azul e selecione uma frase. A tradução automática exige internet. A página mantém o texto disponível offline depois que o guia foi armazenado no navegador. O serviço externo só é carregado após ativação.
+- **Libras** abre o widget do VLibras na própria tela do atrativo e expande a transcrição quando disponível. Toque em uma frase para traduzi-la. O carregamento do serviço começa após a ativação e requer internet. O texto selecionado é enviado ao serviço. Sem conexão, a transcrição permanece legível.
 
 As legendas de `web/src/cues.js` acompanham os MP3 do pacote. Os tempos foram estimados pelas pausas entre frases e pelo tamanho dos trechos. Ao trocar uma gravação, atualize a transcrição e revise os tempos com o áudio. Ao trocar uma imagem, revise `web/src/descriptions.js` e o texto alternativo do catálogo. Nenhuma migração de banco é necessária para esses recursos.
 

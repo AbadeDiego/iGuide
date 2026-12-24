@@ -116,11 +116,17 @@ test("Cada foto tem descrição e cada gravação tem a transcrição completa e
   }
 });
 
-test("Só a página de Libras permite o tradutor e ela não tem acesso ao GPS", async () => {
+test("A tela dos atrativos permite o VLibras e limita o CDN ao projeto oficial", async () => {
   const home = await fetch(origin);
   const reader = await fetch(origin + "/libras.html");
   assert.equal(reader.status, 200);
-  assert.doesNotMatch(home.headers.get("content-security-policy"), /vlibras/);
+  const csp = home.headers.get("content-security-policy");
+  assert.match(
+    csp,
+    /script-src 'self' https:\/\/vlibras.gov.br https:\/\/cdn.jsdelivr.net\/gh\/spbgovbr-vlibras\//,
+  );
+  assert.doesNotMatch(csp, /unsafe-eval/);
+  assert.equal((await fetch(origin + "/vlibras.js")).status, 200);
   assert.match(
     reader.headers.get("content-security-policy"),
     /https:\/\/vlibras.gov.br/,

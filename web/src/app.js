@@ -883,10 +883,11 @@ function jump(dir) {
   return `<button data-jump="${dir * 10}" aria-label="${dir < 0 ? "Voltar" : "Avançar"} 10 segundos"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path transform="translate(16 0) scale(${dir} 1)" d="M-2 5a12 12 0 1 0 8 1.6M-5 2l4 3-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="16" y="21" text-anchor="middle" font-size="11" font-weight="650" fill="currentColor">10</text></svg></button>`;
 }
 function story(p) {
-  const libras = `<a class="librasLink" href="/libras.html#${p.id}" target="_blank" rel="noopener noreferrer" aria-label="Libras, tradução automática em nova aba">Libras ↗</a>`;
   const back = `<a class="return" href="#${previous}" aria-label="Voltar para ${tabs[previous]}">${icon("back")}</a>`;
+  const libras = `<button class="librasLink" type="button" aria-label="Libras, tradução automática nesta tela">Libras</button>`;
+  const librasStatus = '<div id="librasStatus" role="status"></div>';
   if (p.latitude == null) {
-    main.innerHTML = `<section class="story"><div class="line">${back}${bookmark(p)}</div><small>${escape(p.category)}</small><h1>${escape(p.name)}</h1><p>${escape(p.summary)}</p><p>Ficha do inventário municipal sem coordenadas individuais ou narração.</p>${libras}</section>`;
+    main.innerHTML = `<section class="story"><div class="line">${back}${bookmark(p)}</div><small>${escape(p.category)}</small><h1>${escape(p.name)}</h1><p>${escape(p.summary)}</p><p>Ficha do inventário municipal sem coordenadas individuais ou narração.</p>${libras}${librasStatus}</section>`;
     return;
   }
   const credit =
@@ -917,9 +918,13 @@ function story(p) {
  <button id="describe">Audiodescrição</button>
  ${libras}
  </div>
+ ${librasStatus}
  <div id="voiceStatus" role="status"></div>
  <p id="audioError" role="status"></p>
- <details><summary>${icon("book")} Transcrição ${icon("down")}</summary><p>${escape(p.transcript)}</p></details>
+ <details id="transcript"><summary>${icon("book")} Transcrição ${icon("down")}</summary>${p.transcript
+   .split(/(?<=[.?!])\s+/)
+   .map((sentence) => `<p>${escape(sentence)}</p>`)
+   .join("")}</details>
  <details><summary>${icon("full")} Descrição da imagem ${icon("down")}</summary><p id="photoText"></p></details>
  </section>
  <section class="readMore"><h2>Sobre o lugar</h2><p>${escape(p.summary)}</p><h2>Você sabia?</h2><p>${escape(p.curiosity)}</p>
@@ -1199,7 +1204,7 @@ function favorites() {
   };
 }
 function render() {
-  clearAccess(detail);
+  clearAccess();
   releaseFavorites?.();
   main.onkeydown = null;
   closeNarration?.();

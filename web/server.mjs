@@ -36,15 +36,27 @@ for (const f of readdirSync(root, { recursive: true, withFileTypes: true })) {
 }
 files.set("/", files.get("/index.html"));
 const api = process.env.CATALOG_API?.replace(/\/+$/, "");
+// Os scripts e recursos oficiais podem redirecionar para o repositório do VLibras no jsDelivr.
+const vlibras =
+  "https://vlibras.gov.br https://cdn.jsdelivr.net/gh/spbgovbr-vlibras/";
+const resources = vlibras + " https://*.vlibras.gov.br";
+const policy = [
+  "default-src 'self'",
+  "script-src 'self' " + vlibras,
+  "style-src 'self' 'unsafe-inline' " + vlibras,
+  "font-src 'self' " + vlibras,
+  "connect-src 'self' " + resources,
+  "frame-src " + resources,
+  "img-src 'self' data: blob: https://tile.openstreetmap.org " + resources,
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'none'",
+].join("; ");
 const server = http.createServer(async (req, res) => {
   const route = req.url.split("?")[0];
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader(
-    "Content-Security-Policy",
-    route === "/libras.html"
-      ? "default-src 'self' https://vlibras.gov.br https://*.vlibras.gov.br; script-src 'self' https://vlibras.gov.br; style-src 'self' 'unsafe-inline' https://vlibras.gov.br; img-src 'self' data: blob: https://vlibras.gov.br https://*.vlibras.gov.br; worker-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
-      : "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
-  );
+  res.setHeader("Content-Security-Policy", policy);
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader(
     "Permissions-Policy",

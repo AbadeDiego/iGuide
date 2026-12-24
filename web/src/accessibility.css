@@ -35,7 +35,7 @@
   line-height: 1.55;
 }
 #accessPanel > button,
-#accessPanel a {
+#accessPanel .librasLink {
   display: flex;
   align-items: center;
   text-align: left;
@@ -45,7 +45,7 @@
   min-height: 48px;
   border-bottom: 1px solid #ddd;
 }
-#accessPanel > button::after {
+#accessPanel > button[data-preference]::after {
   content: "Desativado";
   color: #515567;
   font-size: 0.82rem;
@@ -54,7 +54,7 @@
   content: "✓ Ativado";
   color: #004caa;
 }
-#accessPanel a,
+#accessPanel .librasLink,
 .reader a {
   color: #004caa;
   font-weight: 600;
@@ -170,4 +170,23 @@
   .librasLink {
     padding: 8px 10px;
   }
+}
+
+#accessPanel .librasLink {
+  justify-content: center;
+  width: 100%;
+  font-size: 1rem;
+}
+#librasStatus:not(:empty),
+#guideLibrasStatus:not(:empty) {
+  margin-block: 12px;
+  padding: 12px 16px;
+  color: #143969;
+  background: #edf3fd;
+  border-radius: 16px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+#transcript p {
+  user-select: text;
 }

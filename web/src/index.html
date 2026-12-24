@@ -61,6 +61,7 @@
       </div>
     </header>
     <div id="network" role="status"></div>
+    <div class="wrap" id="guideLibrasStatus" role="status"></div>
     <main tabindex="-1" class="wrap" id="main">
       <p>Carregando o guia de Cabrobó…</p>
       <noscript>Ative o JavaScript para usar o guia.</noscript>
@@ -77,10 +78,11 @@
         <strong>Conhecer</strong> e selecione <strong>Audiodescrição</strong>. A
         voz é sintetizada pelo dispositivo.
       </p>
-      <a href="/libras.html" target="_blank" rel="noopener noreferrer"
-        >Ler em Libras ↗</a
-      >
-      <p>Tradução automática pelo VLibras em nova aba. Requer internet.</p>
+      <button class="librasLink" type="button">Ler em Libras</button>
+      <p>
+        A tradução automática usa internet e envia o texto selecionado ao
+        VLibras.
+      </p>
     </dialog>
     <div role="status" id="toast"></div>
     <footer class="wrap">
