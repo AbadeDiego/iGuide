@@ -893,13 +893,17 @@ function signScreen(deck) {
   const style = {
     size: ["large", "extra"].includes(saved.size) ? saved.size : "normal",
     tone: ["high", "light"].includes(saved.tone) ? saved.tone : "default",
+    position: saved.position === "top" ? "top" : "bottom",
   };
   function applyStyle() {
     deck.dataset.captionSize = style.size;
     deck.dataset.captionTone = style.tone;
+    deck.dataset.captionPosition = style.position;
     for (const option of tools.querySelectorAll("button")) {
-      const selected = option.dataset.size === style.size ||
-        option.dataset.tone === style.tone;
+      const selected =
+        option.dataset.size === style.size ||
+        option.dataset.tone === style.tone ||
+        option.dataset.position === style.position;
       option.setAttribute("aria-pressed", String(selected));
     }
   }
@@ -909,6 +913,7 @@ function signScreen(deck) {
     if (!choice) return;
     if (choice.dataset.size) style.size = choice.dataset.size;
     if (choice.dataset.tone) style.tone = choice.dataset.tone;
+    if (choice.dataset.position) style.position = choice.dataset.position;
     applyStyle();
     put(styleKey, style);
   };
@@ -918,7 +923,7 @@ function signScreen(deck) {
     adjust.textContent = open ? "OK" : "Aa";
     adjust.setAttribute("aria-label", open
       ? "Concluir ajustes das legendas"
-      : "Ajustar tamanho e contraste das legendas");
+      : "Ajustar tamanho, contraste e posição das legendas");
     reveal();
   }
   adjust.onclick = () => showTools(tools.hidden);
@@ -1126,7 +1131,7 @@ function story(p) {
  <div class="wave" aria-hidden="false"><div class="bars" aria-hidden="true">${peaks[p.id].map((h) => `<i style="height:${h}%"></i>`).join("")}</div><input type="range" min="0" max="1" value="0" step="0.1" aria-label="Posição da narração" disabled></div>
  <div class="clock"><span id="elapsed">0:00</span><span id="duration">–:––</span></div>
  <div class="transport">${jump(-1)}<button id="listenNow" aria-label="Ouvir história">${switchIcon(false)}</button>${jump(1)}</div>
- <div class="linkInfo" hidden><span>Áudio + Libras</span><span id="segment"></span><button type="button" id="captionStyle" aria-label="Ajustar tamanho e contraste das legendas" aria-controls="captionTools" aria-expanded="false">Aa</button><button type="button" id="fullSigns" aria-label="Tela cheia com Libras">${icon("full")} Tela cheia</button></div>
+ <div class="linkInfo" hidden><span>Áudio + Libras</span><span id="segment"></span><button type="button" id="captionStyle" aria-label="Ajustar tamanho, contraste e posição das legendas" aria-controls="captionTools" aria-expanded="false">Aa</button><button type="button" id="fullSigns" aria-label="Tela cheia com Libras">${icon("full")} Tela cheia</button></div>
  <div class="subtitles" hidden></div>
  <div id="captionTools" hidden>
    <div role="group" aria-label="Tamanho da legenda">
@@ -1140,6 +1145,11 @@ function story(p) {
      <button data-tone="default">Padrão</button>
      <button data-tone="high" aria-label="Alto contraste, branco sobre preto">Alto</button>
      <button data-tone="light" aria-label="Fundo claro, preto sobre branco">Claro</button>
+   </div>
+   <div role="group" class="captionPosition" aria-label="Posição da legenda">
+     <span>Posição</span>
+     <button type="button" data-position="top">Superior</button>
+     <button type="button" data-position="bottom">Inferior</button>
    </div>
  </div>
  <div class="accessControls">

@@ -175,12 +175,22 @@ with sync_playwright() as pw:
     style_button = page.locator('#captionStyle')
     captions = page.locator('.deck .subtitles')
     style_button.click()
+    expect(page.locator('[data-position=bottom]')).to_have_attribute('aria-pressed','true')
     page.click('[data-size=extra]')
     page.click('[data-tone=high]')
     expect(captions).to_have_css('background-color','rgb(0, 0, 0)')
     assert captions.evaluate('e=>parseFloat(getComputedStyle(e).fontSize) >= 30')
     page.click('[data-tone=light]')
     expect(captions).to_have_css('background-color','rgb(255, 255, 255)')
+    for width,height in [(390,844),(844,390)]:
+        page.set_viewport_size({'width':width,'height':height})
+        for side in ['top','bottom']:
+            page.click('[data-position='+side+']')
+            avatar, text = frame.bounding_box(), captions.bounding_box()
+            if side == 'top':
+                assert text['y'] + text['height'] <= avatar['y'] + 1
+            else:
+                assert avatar['y'] + avatar['height'] <= text['y'] + 1
     style_button.click()
     expect(page.locator('#captionTools')).to_be_hidden()
     for width,height in [(320,640),(390,844),(844,390),(1280,800)]:

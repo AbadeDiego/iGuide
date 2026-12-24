@@ -501,8 +501,8 @@ html.watching body {
   (min-aspect-ratio: 3/2) and (min-width: 1000px) {
   .deck.cinema {
     grid-template-columns: minmax(230px, 1.36fr) 48px minmax(148px, 1fr) 52px;
-    grid-template-rows: auto minmax(80px, 1fr) auto auto auto;
-    grid-template-areas: "sign info info info" "sign cc cc cc" "sign line line line" "sign time time time" "sign toggle play speed";
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "sign info info info" "sign line line line" "sign time time time" "sign toggle play speed" "cc cc cc cc";
   }
   .deck.cinema #signDock {
     width: calc(100% - 16px);
@@ -673,7 +673,7 @@ html.watching body {
 @media (orientation: landscape) and (max-height: 650px),
   (min-aspect-ratio: 3/2) and (min-width: 1000px) {
   .deck.cinema:not(.quiet)[data-caption-tone] .linkInfo:not([hidden]) + .subtitles {
-    max-height: calc(100% - 12px);
+    max-height: 32dvh;
   }
 }
 .deck.cinema:has(#captionTools:not([hidden])) .subtitles[hidden] {
@@ -704,7 +704,7 @@ html.watching body {
   .deck.cinema:not(.quiet)[data-caption-tone] .linkInfo:not([hidden]) + .subtitles {
     padding: 4px;
     margin-block: 2px;
-    max-height: calc(100% - 4px);
+    max-height: 30dvh;
     line-height: 1.2;
   }
 }
@@ -718,4 +718,63 @@ html.watching body {
   .deck.cinema:not(.quiet)[data-caption-size="extra"] .linkInfo:not([hidden]) + .subtitles {
     font-size: 1.55rem;
   }
+}
+
+#captionTools .captionPosition {
+  grid-template-columns: 1.28fr repeat(2, 1.5fr);
+}
+.captionPosition button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.captionPosition button::before {
+  content: "";
+  width: 15px;
+  height: 11px;
+  border: 1.4px solid;
+  border-radius: 3px;
+  background: linear-gradient(currentColor, currentColor) center 2px / 9px 2px no-repeat;
+}
+.captionPosition [data-position="bottom"]::before {
+  background-position: center bottom 2px;
+}
+.deck.cinema:not(.quiet)[data-caption-position="top"] {
+  grid-template-rows: auto auto minmax(150px, 1fr) auto auto auto;
+  grid-template-areas: "info info info" "cc cc cc" "sign sign sign" "line line line" "time time time" "toggle play speed";
+}
+.deck.cinema.quiet[data-caption-position="top"] {
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "cc" "sign";
+}
+.deck.cinema.quiet[data-caption-position="top"] .linkInfo:not([hidden]) + .subtitles {
+  margin-block: 0 6px;
+}
+@media (orientation: landscape) and (max-height: 650px),
+  (min-aspect-ratio: 3/2) and (min-width: 1000px) {
+  .deck.cinema:not(.quiet)[data-caption-position="top"] {
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "cc cc cc cc" "sign info info info" "sign line line line" "sign time time time" "sign toggle play speed";
+  }
+  .deck.cinema:not(.quiet) .wave { align-self: end }
+  .deck.cinema:not(.quiet) .subtitles { width: min(100%, 72ch) }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  #captionTools .captionPosition {
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr 1.3fr 1.3fr;
+  }
+  #captionTools .captionPosition span { grid-column: auto }
+  .deck.cinema #captionTools:not([hidden]) { row-gap: 2px }
+  .deck.cinema:not(.quiet):has(#captionTools:not([hidden])) .linkInfo:not([hidden]) + .subtitles {
+    max-height: min(30dvh, max(44px, 100dvh - 252px));
+  }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  .deck.cinema:has(#captionTools:not([hidden])) #listenNow {
+    width: 46px;
+    height: 46px;
+  }
+  .deck.cinema:has(#captionTools:not([hidden])) .linkInfo { margin-bottom: 2px }
 }
