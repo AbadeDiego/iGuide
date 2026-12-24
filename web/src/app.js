@@ -886,6 +886,42 @@ function jump(dir) {
 // Manter o mesmo iframe é essencial para preservar o avatar em execução.
 function signScreen(deck) {
   const button = deck.querySelector("#fullSigns");
+  const adjust = deck.querySelector("#captionStyle");
+  const tools = deck.querySelector("#captionTools");
+  const styleKey = "iguide.libras.captionStyle";
+  const saved = get(styleKey, {});
+  const style = {
+    size: ["large", "extra"].includes(saved.size) ? saved.size : "normal",
+    tone: ["high", "light"].includes(saved.tone) ? saved.tone : "default",
+  };
+  function applyStyle() {
+    deck.dataset.captionSize = style.size;
+    deck.dataset.captionTone = style.tone;
+    for (const option of tools.querySelectorAll("button")) {
+      const selected = option.dataset.size === style.size ||
+        option.dataset.tone === style.tone;
+      option.setAttribute("aria-pressed", String(selected));
+    }
+  }
+  applyStyle();
+  tools.onclick = (event) => {
+    const choice = event.target.closest("button");
+    if (!choice) return;
+    if (choice.dataset.size) style.size = choice.dataset.size;
+    if (choice.dataset.tone) style.tone = choice.dataset.tone;
+    applyStyle();
+    put(styleKey, style);
+  };
+  function showTools(open) {
+    tools.hidden = !open;
+    adjust.setAttribute("aria-expanded", String(open));
+    adjust.textContent = open ? "OK" : "Aa";
+    adjust.setAttribute("aria-label", open
+      ? "Concluir ajustes das legendas"
+      : "Ajustar tamanho e contraste das legendas");
+    reveal();
+  }
+  adjust.onclick = () => showTools(tools.hidden);
   const events = new AbortController();
   const options = { signal: events.signal };
   const outside = [];
@@ -905,7 +941,7 @@ function signScreen(deck) {
   function reveal() {
     clearTimeout(timer);
     quiet(false);
-    if (!active || keyboard || holding || !started || !linked(audio)?.playing)
+    if (!active || !tools.hidden || keyboard || holding || !started || !linked(audio)?.playing)
       return;
     timer = setTimeout(() => quiet(true), 3200);
   }
@@ -932,6 +968,12 @@ function signScreen(deck) {
   );
   function key(e) {
     if (!active) return;
+    if (e.key === "Escape" && !tools.hidden) {
+      e.preventDefault();
+      showTools(false);
+      adjust.focus({ preventScroll: true });
+      return;
+    }
     if (e.key === "Escape") return leave();
     keyboard = true;
     reveal();
@@ -990,7 +1032,7 @@ function signScreen(deck) {
     if (!active) return;
     active = false;
     holding = false;
-    reveal();
+    showTools(false);
     if (document.fullscreenElement === deck)
       document.exitFullscreen().catch(() => {});
     deck.classList.remove("cinema");
@@ -1084,8 +1126,22 @@ function story(p) {
  <div class="wave" aria-hidden="false"><div class="bars" aria-hidden="true">${peaks[p.id].map((h) => `<i style="height:${h}%"></i>`).join("")}</div><input type="range" min="0" max="1" value="0" step="0.1" aria-label="Posição da narração" disabled></div>
  <div class="clock"><span id="elapsed">0:00</span><span id="duration">–:––</span></div>
  <div class="transport">${jump(-1)}<button id="listenNow" aria-label="Ouvir história">${switchIcon(false)}</button>${jump(1)}</div>
- <div class="linkInfo" hidden><span>Áudio + Libras</span><span id="segment"></span><button type="button" id="fullSigns" aria-label="Tela cheia com Libras">${icon("full")} Tela cheia</button></div>
+ <div class="linkInfo" hidden><span>Áudio + Libras</span><span id="segment"></span><button type="button" id="captionStyle" aria-label="Ajustar tamanho e contraste das legendas" aria-controls="captionTools" aria-expanded="false">Aa</button><button type="button" id="fullSigns" aria-label="Tela cheia com Libras">${icon("full")} Tela cheia</button></div>
  <div class="subtitles" hidden></div>
+ <div id="captionTools" hidden>
+   <div role="group" aria-label="Tamanho da legenda">
+     <span>Tamanho</span>
+     <button data-size="normal" aria-label="Tamanho padrão">A</button>
+     <button data-size="large" aria-label="Grande">A</button>
+     <button data-size="extra" aria-label="Extra grande">A</button>
+   </div>
+   <div role="group" aria-label="Contraste da legenda">
+     <span>Contraste</span>
+     <button data-tone="default">Padrão</button>
+     <button data-tone="high" aria-label="Alto contraste, branco sobre preto">Alto</button>
+     <button data-tone="light" aria-label="Fundo claro, preto sobre branco">Claro</button>
+   </div>
+ </div>
  <div class="accessControls">
  <button data-preference="captions"><b aria-hidden="true">CC</b> Legendas</button>
  <button id="describe">Audiodescrição</button>

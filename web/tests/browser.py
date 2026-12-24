@@ -172,6 +172,17 @@ with sync_playwright() as pw:
     position = audio.evaluate('a=>a.currentTime')
     page.click('#fullSigns')
     expect(page.locator('.deck.cinema')).to_be_visible()
+    style_button = page.locator('#captionStyle')
+    captions = page.locator('.deck .subtitles')
+    style_button.click()
+    page.click('[data-size=extra]')
+    page.click('[data-tone=high]')
+    expect(captions).to_have_css('background-color','rgb(0, 0, 0)')
+    assert captions.evaluate('e=>parseFloat(getComputedStyle(e).fontSize) >= 30')
+    page.click('[data-tone=light]')
+    expect(captions).to_have_css('background-color','rgb(255, 255, 255)')
+    style_button.click()
+    expect(page.locator('#captionTools')).to_be_hidden()
     for width,height in [(320,640),(390,844),(844,390),(1280,800)]:
         page.set_viewport_size({'width':width,'height':height})
         assert page.evaluate('''() => ['#signDock iframe','.deck .subtitles','#fullSigns',
@@ -193,6 +204,7 @@ with sync_playwright() as pw:
     initial = frame.bounding_box()
     expect(page.locator('.deck.quiet')).to_be_attached(timeout=6000)
     page.wait_for_timeout(300)
+    expect(captions).to_have_css('background-color','rgb(255, 255, 255)')
     enlarged = frame.bounding_box()
     assert enlarged['width'] * enlarged['height'] > initial['width'] * initial['height']
     for width, height in [(390,844),(844,390),(1280,800)]:
