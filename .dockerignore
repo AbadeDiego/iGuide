@@ -1,0 +1,15 @@
+**
+!web/
+!web/**
+web/dist/
+!Front_End/
+!Front_End/src/
+!Front_End/src/geo.js
+!Front_End/src/stories.json
+!Front_End/assets/
+!Front_End/assets/fonts/
+!Front_End/assets/fonts/**
+!Front_End/assets/*.mp3
+!Front_End/assets/mapa*.png
+**/.env*
+**/__pycache__

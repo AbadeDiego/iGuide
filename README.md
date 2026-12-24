@@ -9,6 +9,10 @@ Documentação/       Visão de produto e inventário turístico em PDF
 README.md           Instalação e funcionamento
 ```
 
+## Plataforma web responsiva
+
+Para publicar no Coolify com API e PostgreSQL, selecione Docker Compose e `/compose.coolify.yaml`. Para configurar e testar, consulte [Implantação](IMPLANTACAO.md). Com Node.js 24, execute `node web/build.mjs` e `node web/server.mjs`. Acesse http://localhost:8080. A API é opcional para essa versão.
+
 ## Executar a API
 
 Use Node.js 22 LTS (22.11 ou superior), npm e PostgreSQL. O exemplo usa Docker Compose para subir o banco local. Os comandos pressupõem um terminal na raiz do projeto.
@@ -48,7 +52,7 @@ npm start
 
 Configure `EXPO_PUBLIC_API_URL` em `Front_End/.env` com a raiz da API, incluindo `/api/v1`. No celular físico, use o endereço do computador na mesma rede, por exemplo `http://192.168.1.20:3000/api/v1`. Para o emulador Android padrão use `http://10.0.2.2:3000/api/v1`. No simulador iOS do mesmo Mac e no navegador do computador, use `http://localhost:3000/api/v1`. Após alterar o endereço da API, reinicie com `npx expo start --clear` e recarregue o aplicativo. Para uma nova exportação com outra URL, use `npx expo export --clear`. Para uma instalação distribuída, configure um endereço HTTPS alcançável pelo aparelho antes de gerar o build.
 
-Para a versão web, execute `npm run web`. Abra a página com `?demo=1` e selecione **Guia → Simular uma visita** para experimentar o desbloqueio. Para avaliar as notificações com tela bloqueada use um build nativo de desenvolvimento e um aparelho físico. Os comandos, permissões e cuidados de campo estão em [Front_End/README.md](Front_End/README.md).
+Para a prévia do Expo, independente da web de produção, execute `npm run web`. Abra a página com `?demo=1` e selecione **Guia → Simular uma visita** para experimentar o desbloqueio. Para avaliar as notificações com tela bloqueada use um build nativo de desenvolvimento e um aparelho físico. Os comandos, permissões e cuidados de campo estão em [Front_End/README.md](Front_End/README.md).
 
 ## Catálogo, mídias e funcionamento sem internet
 
