@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Libras · iGuide Cabrobó</title>
+    <link rel="stylesheet" href="/accessibility.css" />
+    <script type="module" src="/libras.js"></script>
+  </head>
+  <body class="reader">
+    <a id="back" href="/">← Voltar ao iGuide</a>
+    <h1>Guia em Libras</h1>
+    <p>
+      O VLibras faz a tradução automática pela internet. Pode haver erros,
+      especialmente em nomes de lugares. O texto selecionado é enviado ao
+      serviço.
+    </p>
+    <button id="activate">Ativar VLibras</button>
+    <p id="service" role="status"></p>
+    <main>
+      <label for="place">Escolha um atrativo</label>
+      <select id="place"></select>
+      <article></article>
+    </main>
+    <noscript>Ative o JavaScript para abrir as histórias.</noscript>
+  </body>
+</html>

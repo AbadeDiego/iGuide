@@ -13,6 +13,16 @@ README.md           Instalação e funcionamento
 
 Para publicar no Coolify com API e PostgreSQL, selecione Docker Compose e `/compose.coolify.yaml`. Para configurar e testar, consulte [Implantação](IMPLANTACAO.md). Com Node.js 24, execute `node web/build.mjs` e `node web/server.mjs`. Acesse http://localhost:8080. A API é opcional para essa versão.
 
+### Acessibilidade no guia web
+
+- As legendas vêm ativadas no carrossel, em **Conhecer** e em **Salvos**. O botão de acessibilidade do cabeçalho permite desligá-las e ampliar os textos de leitura. As preferências ficam no navegador.
+- Em **Conhecer**, **Audiodescrição** pausa a história e lê a descrição da imagem com a voz em português do dispositivo. O texto fica disponível em **Descrição da imagem** mesmo sem voz instalada. As descrições se referem às imagens exibidas, inclusive às reconstruções ilustrativas.
+- **Libras** abre uma página de leitura com os 23 atrativos. Use **Ativar VLibras**, abra o botão azul e selecione uma frase. A tradução automática exige internet. A página mantém o texto disponível offline depois que o guia foi armazenado no navegador. O serviço externo só é carregado após ativação.
+
+As legendas de `web/src/cues.js` acompanham os MP3 do pacote. Os tempos foram estimados pelas pausas entre frases e pelo tamanho dos trechos. Ao trocar uma gravação, atualize a transcrição e revise os tempos com o áudio. Ao trocar uma imagem, revise `web/src/descriptions.js` e o texto alternativo do catálogo. Nenhuma migração de banco é necessária para esses recursos.
+
+Após o build, execute `node --test web/tests/*.test.mjs`. Com o servidor local ativo e o Playwright instalado, execute `python web/tests/browser.py`. O teste simula a voz e verifica o modo sem conexão. Antes da publicação, valide a pronúncia e a leitura com VoiceOver e TalkBack, a sincronização das legendas e a tradução online com pessoas usuárias de Libras, especialmente para os nomes próprios.
+
 ## Executar a API
 
 Use Node.js 22 LTS (22.11 ou superior), npm e PostgreSQL. O exemplo usa Docker Compose para subir o banco local. Os comandos pressupõem um terminal na raiz do projeto.

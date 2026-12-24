@@ -93,3 +93,37 @@ test("todas as narrações aceitam reprodução por trecho", async () => {
     );
   }
 });
+
+test("Cada foto tem descrição e cada gravação tem a transcrição completa em ordem", async () => {
+  const { descriptions } = await import("../dist/descriptions.js");
+  const { cues } = await import("../dist/cues.js");
+  const points = data.filter((p) => p.latitude != null);
+  const ids = points.map((p) => p.id).sort();
+  assert.deepEqual(Object.keys(descriptions).sort(), ids);
+  assert.deepEqual(Object.keys(cues).sort(), ids);
+  for (const p of points) {
+    assert.ok(descriptions[p.id].trim().length > 0);
+    const track = cues[p.id];
+    assert.equal(track.map(([, line]) => line).join(" "), p.transcript, p.id);
+    let last = -1;
+    for (const [start, line] of track) {
+      assert.ok(
+        Number.isFinite(start) && start >= 0 && start > last && line.trim(),
+        p.id,
+      );
+      last = start;
+    }
+  }
+});
+
+test("Só a página de Libras permite o tradutor e ela não tem acesso ao GPS", async () => {
+  const home = await fetch(origin);
+  const reader = await fetch(origin + "/libras.html");
+  assert.equal(reader.status, 200);
+  assert.doesNotMatch(home.headers.get("content-security-policy"), /vlibras/);
+  assert.match(
+    reader.headers.get("content-security-policy"),
+    /https:\/\/vlibras.gov.br/,
+  );
+  assert.match(reader.headers.get("permissions-policy"), /geolocation=\(\)/);
+});

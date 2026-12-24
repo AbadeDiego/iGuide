@@ -1,3 +1,4 @@
+import { captionPlayer, clearAccess, describePhoto } from "./accessibility.js";
 import { catalog, get, put } from "./catalog.js";
 import {
   distance,
@@ -203,7 +204,12 @@ function gallery() {
       ? '<svg width="19" height="19" viewBox="0 0 20 20" fill="currentColor"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>'
       : icon("guia");
   }
-  audio.onended = () => setAudioButton(false);
+  captionPlayer(
+    audio,
+    () => entries[currentPhoto].place,
+    box.querySelector(".subtitles"),
+  );
+  audio.onpause = audio.onended = () => setAudioButton(false);
   listen.onclick = () => {
     rotation = false;
     schedule();
@@ -409,6 +415,7 @@ function explore() {
  <span aria-hidden="true"><span class="current"></span><span class="between">/</span><span class="total"></span></span>
  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="currentColor"><path class="playGlyph" d="M5 2.9a1 1 0 0 1 1.5-.85l11 7a1.1 1.1 0 0 1 0 1.9l-11 7A1 1 0 0 1 5 17.1Z"/><path class="pauseGlyph" d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>
  </button>
+ <div class="subtitles" hidden></div>
  <div class="caption" aria-atomic="true">
  <div class="kind"></div>
  <h2></h2>
@@ -876,9 +883,10 @@ function jump(dir) {
   return `<button data-jump="${dir * 10}" aria-label="${dir < 0 ? "Voltar" : "Avançar"} 10 segundos"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path transform="translate(16 0) scale(${dir} 1)" d="M-2 5a12 12 0 1 0 8 1.6M-5 2l4 3-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="16" y="21" text-anchor="middle" font-size="11" font-weight="650" fill="currentColor">10</text></svg></button>`;
 }
 function story(p) {
+  const libras = `<a class="librasLink" href="/libras.html#${p.id}" target="_blank" rel="noopener noreferrer" aria-label="Libras, tradução automática em nova aba">Libras ↗</a>`;
   const back = `<a class="return" href="#${previous}" aria-label="Voltar para ${tabs[previous]}">${icon("back")}</a>`;
   if (p.latitude == null) {
-    main.innerHTML = `<section class="story"><div class="line">${back}${bookmark(p)}</div><small>${escape(p.category)}</small><h1>${escape(p.name)}</h1><p>${escape(p.summary)}</p><p>Ficha do inventário municipal sem coordenadas individuais ou narração.</p></section>`;
+    main.innerHTML = `<section class="story"><div class="line">${back}${bookmark(p)}</div><small>${escape(p.category)}</small><h1>${escape(p.name)}</h1><p>${escape(p.summary)}</p><p>Ficha do inventário municipal sem coordenadas individuais ou narração.</p>${libras}</section>`;
     return;
   }
   const credit =
@@ -903,8 +911,16 @@ function story(p) {
  <div class="wave" aria-hidden="false"><div class="bars" aria-hidden="true">${peaks[p.id].map((h) => `<i style="height:${h}%"></i>`).join("")}</div><input type="range" min="0" max="1" value="0" step="0.1" aria-label="Posição da narração" disabled></div>
  <div class="clock"><span id="elapsed">0:00</span><span id="duration">–:––</span></div>
  <div class="transport">${jump(-1)}<button id="listenNow" aria-label="Ouvir história">${switchIcon(false)}</button>${jump(1)}</div>
+ <div class="subtitles" hidden></div>
+ <div class="accessControls">
+ <button data-preference="captions"><b aria-hidden="true">CC</b> Legendas</button>
+ <button id="describe">Audiodescrição</button>
+ ${libras}
+ </div>
+ <div id="voiceStatus" role="status"></div>
  <p id="audioError" role="status"></p>
  <details><summary>${icon("book")} Transcrição ${icon("down")}</summary><p>${escape(p.transcript)}</p></details>
+ <details><summary>${icon("full")} Descrição da imagem ${icon("down")}</summary><p id="photoText"></p></details>
  </section>
  <section class="readMore"><h2>Sobre o lugar</h2><p>${escape(p.summary)}</p><h2>Você sabia?</h2><p>${escape(p.curiosity)}</p>
  <div class="visitLinks"><a href="#mapa">${icon("mapa")} Abrir mapa</a>${guideControl()}</div>
@@ -920,6 +936,8 @@ function story(p) {
     play = $("#listenNow"),
     seek = $(".wave input"),
     rate = $(".speed");
+  captionPlayer(player, () => p, $(".deck .subtitles"));
+  describePhoto(player, p);
   const bars = [...document.querySelectorAll(".bars i")];
   const rates = [1, 1.25, 1.5, 1.75, 2, 0.75];
   const fmt = (n) =>
@@ -1010,7 +1028,7 @@ function story(p) {
 function about() {
   main.innerHTML = `<section class="story"><h1>Sobre o iGuide</h1><p>Guia de Cabrobó, Pernambuco, com base no inventário turístico municipal da SEPLAC. Os mapas usam dados do <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. As imagens foram aprimoradas com IA a partir de fotos do inventário turístico. Alguns detalhes podem diferir do local real. As imagens da Ponte da Ilha de Assunção e do Arquipélago Fluvial são reconstruções ilustrativas por IA com base em fotos da Pulsar. Uso público pendente de autorização. Narração sintética de demonstração com Piper, voz pt_BR Faber.</p>
  <p>As posições da Matriz e da Ponte são estimadas. Respeite os acessos autorizados e as orientações das comunidades. Use o guia apenas em local seguro.</p>
- <h2>Privacidade</h2><p>O guia usa sua localização enquanto a página está visível e o guia está ativo. As coordenadas do visitante não são enviadas à API. O navegador guarda os identificadores dos locais salvos e descobertos, o catálogo e os arquivos offline. A hospedagem pode registrar dados técnicos de acesso, como IP e caminhos solicitados.</p>
+ <h2>Privacidade</h2><p>O guia usa sua localização enquanto a página está visível e o guia está ativo. As coordenadas do visitante não são enviadas à API. O navegador guarda os identificadores dos locais salvos e descobertos, as preferências de leitura, o catálogo e os arquivos offline. A audiodescrição usa a síntese de voz do dispositivo, que pode depender de serviços online. Se ativar o VLibras, o navegador carrega o tradutor externo e compartilha com ele o texto selecionado. A hospedagem pode registrar dados técnicos de acesso, como IP e caminhos solicitados.</p>
  <p>Para remover os áudios, acesse Guia. Para apagar todo o conteúdo local e revogar permissões, use as configurações do site no navegador.</p><button id="erase" class="secondary">Apagar salvos e descobertas</button></section>`;
 }
 const lengths = {
@@ -1044,6 +1062,7 @@ function favorites() {
   const total = tracks.reduce((sum, p) => sum + lengths[p.id], 0);
   const subtitle = rows.length === 1 ? "1 lugar" : rows.length + " lugares";
   main.innerHTML = `<section class="favorites">
+ <div class="subtitles" hidden></div>
  <div class="favHead"><div><h1>Salvos</h1><p>${subtitle}${tracks.length ? " · " + stamp(total) + " de áudio" : ""}</p></div>
  ${tracks.length > 1 ? `<button class="allAudio">${switchIcon(false)} Ouvir todos</button>` : ""}</div>
  ${!rows.length ? `<div class="noFav"><div class="stack">${["matriz", "arquipelago", "espaco-gaviao"].map((id) => '<img alt="" src="' + photos[id] + '">').join("")}</div><h2>Guarde seus lugares favoritos</h2><p>Toque no marcador de um atrativo para rever as fotos e ouvir as histórias aqui.</p><a class="openPlace" href="#explorar">Explorar Cabrobó ${icon("arrow")}</a></div>` : ""}
@@ -1070,6 +1089,7 @@ function favorites() {
     items = [...document.querySelectorAll(".favCard")];
   let index = -1,
     queue = false;
+  captionPlayer(player, () => tracks[index], $(".favorites .subtitles"));
   function update() {
     items.forEach((el, i) => {
       const active = index === i && !player.paused,
@@ -1179,6 +1199,7 @@ function favorites() {
   };
 }
 function render() {
+  clearAccess(detail);
   releaseFavorites?.();
   main.onkeydown = null;
   closeNarration?.();
