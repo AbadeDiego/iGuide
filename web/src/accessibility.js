@@ -37,20 +37,22 @@ document.addEventListener("click", (e) => {
   }
 });
 
-// O VLibras captura cliques no corpo da página ao abrir. Preserve o comando do guia.
-document.addEventListener(
-  "click",
-  (event) => {
-    if (!event.target.closest(".librasLink")) return;
-    event.preventDefault();
-    event.stopPropagation();
+document.addEventListener("click", (event) => {
+  if (!event.target.closest(".librasLink")) return;
+  panel.close();
+  if (!activePlace) {
+    const hint = document.querySelector("#guideLibrasStatus");
+    hint.textContent =
+      "Abra um atrativo em Conhecer e toque em Libras para traduzir a história.";
+    hint.scrollIntoView({ block: "center" });
+    return;
+  }
+  if (!document.querySelector("#signDock:not([hidden])")) {
     activePlayer?.pause();
     stopDescription();
-    panel.close();
-    openLibras(activePlace);
-  },
-  true,
-);
+  }
+  openLibras(activePlace);
+});
 window.addEventListener("pagehide", () => {
   stopDescription();
   stopLibras();

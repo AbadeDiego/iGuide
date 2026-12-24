@@ -15,7 +15,10 @@
       especialmente em nomes de lugares. Ao iniciar, o guia envia a história
       completa ou o resumo ao serviço.
     </p>
-    <button id="activate">Ativar VLibras</button>
+    <button id="activate" aria-controls="signDock" aria-expanded="false">
+      Ativar VLibras
+    </button>
+    <div id="signDock" hidden></div>
     <p id="service" role="status"></p>
     <main>
       <label for="place">Escolha um atrativo</label>

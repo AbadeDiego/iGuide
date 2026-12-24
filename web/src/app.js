@@ -884,8 +884,9 @@ function jump(dir) {
 }
 function story(p) {
   const back = `<a class="return" href="#${previous}" aria-label="Voltar para ${tabs[previous]}">${icon("back")}</a>`;
-  const libras = `<button class="librasLink" type="button" aria-label="Libras, traduzir ${p.transcript ? "história completa" : "resumo"} nesta tela">Libras</button>`;
-  const librasStatus = '<div id="librasStatus" role="status"></div>';
+  const libras = `<button class="librasLink" type="button" aria-controls="signDock" aria-expanded="false" aria-label="Libras, traduzir ${p.transcript ? "história completa" : "resumo"} nesta tela">Libras</button>`;
+  const librasStatus =
+    '<div id="signDock" hidden></div><div id="librasStatus" role="status"></div>';
   if (p.latitude == null) {
     main.innerHTML = `<section class="story"><div class="line">${back}${bookmark(p)}</div><small>${escape(p.category)}</small><h1>${escape(p.name)}</h1><p>${escape(p.summary)}</p><p>Ficha do inventário municipal sem coordenadas individuais ou narração.</p>${libras}${librasStatus}</section>`;
     return;
@@ -962,6 +963,7 @@ function story(p) {
     );
   }
   function sync() {
+    player.toggleAttribute("data-playing", !player.paused);
     play.innerHTML = switchIcon(!player.paused);
     play.setAttribute(
       "aria-label",

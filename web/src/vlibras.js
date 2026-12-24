@@ -1,48 +1,33 @@
-// O widget oficial injeta o botão e carrega o módulo do avatar sob demanda.
 const root = "https://vlibras.gov.br/app";
-let pending;
-function loadWidget() {
-  if (window.VLibras?.Widget) return Promise.resolve();
-  if (pending) return pending;
-  pending = new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    const timeout = setTimeout(fail, 30000);
-    function fail() {
-      clearTimeout(timeout);
-      script.remove();
-      reject(new Error("VLibras indisponível"));
-    }
-    script.src = root + "/vlibras-plugin.js";
-    script.referrerPolicy = "no-referrer";
-    script.onerror = fail;
-    script.onload = () => {
-      clearTimeout(timeout);
-      if (!window.VLibras?.Widget) return fail();
-      resolve();
-    };
-    document.head.append(script);
-  }).finally(() => {
-    pending = null;
-  });
-  return pending;
-}
-
 let current;
 
 function status(message) {
   const box =
-    document.querySelector("#librasStatus") ||
-    document.querySelector("#guideLibrasStatus") ||
-    document.querySelector("#service");
+    document.querySelector("#librasStatus, #service") ||
+    document.querySelector("#guideLibrasStatus");
   if (box) box.textContent = message;
+}
+
+function setExpanded(value) {
+  document.querySelectorAll('[aria-controls="signDock"]').forEach((button) => {
+    button.setAttribute("aria-expanded", String(value));
+  });
 }
 
 export function stopLibras() {
   if (!current) return;
   const last = current;
   current = null;
-  if (last.started) window.vlibras?.stop?.();
+  clearInterval(last.monitor);
+  last.abort.abort();
+  const restoreFocus = document.activeElement === last.frame;
+  last.frame.remove();
+  last.dock.hidden = true;
+  last.dock.classList.remove("expanded", "loading");
+  setExpanded(false);
   status("");
+  if (restoreFocus)
+    document.querySelector('[aria-controls="signDock"]')?.focus();
 }
 
 function unavailable() {
@@ -52,93 +37,174 @@ function unavailable() {
   );
 }
 
-window.addEventListener(
-  "error",
-  (event) => {
-    if (
-      event.target instanceof HTMLScriptElement &&
-      event.target.src.startsWith(root + "/vlibras-plugin-app")
-    ) {
-      event.target.remove();
-      if (current) unavailable();
-    }
-  },
-  true,
-);
+// A janela do widget, inclusive em modo ampliado, é limitada ao player.
+// O documento começa vazio e herda a origem do guia, inclusive no HTML local.
+function mount(dock) {
+  const frame = document.createElement("iframe");
+  frame.title = "Tradutor de Libras e controles de reprodução";
+  frame.setAttribute(
+    "allow",
+    "geolocation 'none'; camera 'none'; microphone 'none'",
+  );
+  dock.hidden = false;
+  dock.classList.add("loading");
+  dock.append(frame);
+  const view = frame.contentWindow;
+  const doc = frame.contentDocument;
+  doc.documentElement.lang = "pt-BR";
+  doc.title = "VLibras";
+  const style = doc.createElement("style");
+  style.textContent =
+    "body{margin:0;overflow:hidden} #vlibras-access-wrapper{display:none}";
+  doc.head.append(style);
+  setExpanded(true);
+  return { frame, dock, view, doc, abort: new AbortController() };
+}
 
-// O widget v7 publica um novo objeto de estado a cada evento do player.
-// Abrir o painel não indica que o avatar terminou de carregar ou de saudar.
-async function waitForAvatar(request) {
-  const limit = Date.now() + 120000;
-  let opened = false;
-  while (current === request) {
-    const player = window.vlibras;
-    if (player?.isOpen) opened = true;
-    if (opened && !player?.isOpen) {
-      stopLibras();
-      return;
+// Ajustes visuais do widget v7. O iframe continua delimitando o conteúdo
+// mesmo se o serviço mudar o formato interno do componente.
+function fitWidget(session) {
+  const host = session.doc.getElementById("vlibras-app-root");
+  const shadow = host?.shadowRoot;
+  if (!shadow || session.styled === shadow) return;
+  const style = session.doc.createElement("style");
+  style.textContent = `
+    #vlibras-app {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      --widget-width: 100%;
+      --player-height: calc(100dvh - 36px) !important;
+      transform: none !important;
+      translate: none !important;
+      animation: none !important;
+      transition: none !important;
     }
+    #vlibras-app > :first-child {
+      width: 100% !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+    #vlibras-app-content > :first-child { --primary: #202631; background: #202631 }
+    #vlibras-app-content .touch-none.absolute.inset-0 { pointer-events:none }
+    #vlibras-app-content iframe { max-width:100% }
+  `;
+  shadow.append(style);
+  session.styled = shadow;
+}
+
+function loadWidget(session) {
+  const { doc, view, abort } = session;
+  return new Promise((resolve, reject) => {
+    const script = doc.createElement("script");
+    const timeout = setTimeout(fail, 30000);
+    function fail() {
+      clearTimeout(timeout);
+      reject(new Error("VLibras indisponível"));
+    }
+    abort.signal.addEventListener("abort", fail, { once: true });
+    script.src = root + "/vlibras-plugin.js";
+    script.referrerPolicy = "no-referrer";
+    script.onerror = fail;
+    script.onload = () => {
+      clearTimeout(timeout);
+      if (!view.VLibras?.Widget) return fail();
+      resolve();
+    };
+    view.addEventListener(
+      "error",
+      (event) => {
+        if (
+          current === session &&
+          event.target?.src?.startsWith(root + "/vlibras-plugin-app")
+        )
+          unavailable();
+      },
+      true,
+    );
+    doc.head.append(script);
+  });
+}
+
+async function waitForAvatar(session) {
+  const limit = Date.now() + 120000;
+  while (current === session) {
+    fitWidget(session);
+    const player = session.view.vlibras;
     if (!navigator.onLine || player?.isBroken || Date.now() >= limit)
       throw Error();
     if (
-      player?.isLoaded &&
-      player.isOpen &&
+      player?.isOpen &&
+      player.isLoaded &&
       (player.isWelcomeFinished ||
         (player.isPlayingWelcome && player.status === "playing")) &&
       typeof player.translate === "function" &&
       typeof player.play === "function"
-    ) {
+    )
       return player;
-    }
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
 }
 
 export async function openLibras(place) {
-  const transcript = document.querySelector("#transcript");
+  if (current) return stopLibras();
+  const dock = document.getElementById("signDock");
+  const text = place?.transcript || place?.summary;
+  if (!dock || !text) {
+    status(
+      "Abra um atrativo em Conhecer e toque em Libras para traduzir a história.",
+    );
+    return;
+  }
+  const transcript = document.getElementById("transcript");
   if (transcript) transcript.open = true;
   if (!navigator.onLine) return unavailable();
-  if (current?.pending && current.place === place) return;
-  stopLibras();
-  const request = (current = { place, pending: true, started: false });
-  const text = place?.transcript || place?.summary;
-  const label = place?.transcript ? "a história completa" : "o resumo";
-  status("Carregando o avatar do VLibras…");
-  try {
-    await loadWidget();
-    if (current !== request) return;
-    new window.VLibras.Widget({ rootPath: root, position: "R" });
-    const app = document.getElementById("vlibras-app-root");
-    const loading = document.querySelector(
-      'script[src^="' + root + '/vlibras-plugin-app"]',
-    );
-    if (app || !loading) window.VLibrasWidget?.open?.();
-    if (!text) {
-      status(
-        "Abra um atrativo e toque em Libras para traduzir a história completa.",
-      );
-      current = null;
-      return;
+  const session = (current = mount(dock));
+  const { view, doc } = session;
+  status("Carregando o avatar…");
+  requestAnimationFrame(() => {
+    if (session !== current) return;
+    const { top, bottom } = dock.getBoundingClientRect();
+    const safeBottom = innerWidth <= 850 ? 92 : 28;
+    const distance = Math.min(top - 84, bottom - innerHeight + safeBottom);
+    if (distance > 0) {
+      window.scrollBy({
+        top: distance,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
     }
-    const player = await waitForAvatar(request);
-    if (!player || current !== request) return;
-    // Equivale a "Pular" na apresentação inicial, sem interromper a história.
+  });
+  try {
+    await loadWidget(session);
+    if (current !== session) return;
+    new view.VLibras.Widget({ rootPath: root, position: "R" });
+    if (!doc.querySelector('script[src^="' + root + '/vlibras-plugin-app"]'))
+      view.VLibrasWidget?.open?.();
+    let opened = false;
+    session.monitor = setInterval(() => {
+      if (session !== current) return;
+      const player = view.vlibras;
+      if (player?.isOpen) opened = true;
+      if (opened && !player?.isOpen) return stopLibras();
+      dock.classList.toggle("expanded", !!player?.isExpanded);
+    }, 180);
+    const player = await waitForAvatar(session);
+    if (!player || current !== session) return;
     if (player.isPlayingWelcome && !player.isWelcomeFinished) player.stop?.();
-    status("Traduzindo " + label + " para Libras…");
-    // Separar tradução e reprodução permite descartar respostas de outra tela.
-    const gloss = await player.translate(text);
-    if (current !== request) return;
-    if (!window.vlibras?.isOpen) return stopLibras();
-    if (typeof gloss !== "string" || !gloss.trim()) throw Error();
-    window.vlibras.play(gloss);
-    request.started = true;
-    request.pending = false;
+    dock.classList.remove("loading");
     status(
-      "O avatar recebeu " +
-        label +
-        ". Use os controles do VLibras para pausar ou repetir.",
+      place.transcript ? "Traduzindo a história…" : "Traduzindo o resumo…",
     );
+    const gloss = await player.translate(text);
+    if (current !== session) return;
+    if (!view.vlibras?.isOpen) return stopLibras();
+    if (typeof gloss !== "string" || !gloss.trim()) throw Error();
+    view.vlibras.play(gloss);
+    status("");
   } catch {
-    if (current === request) unavailable();
+    if (current === session) unavailable();
   }
 }
