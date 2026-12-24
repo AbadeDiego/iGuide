@@ -1,3 +1,4 @@
+import { linked } from "./sync.js";
 import { captionPlayer, clearAccess, describePhoto } from "./accessibility.js";
 import { catalog, get, put } from "./catalog.js";
 import {
@@ -913,6 +914,7 @@ function story(p) {
  <div class="wave" aria-hidden="false"><div class="bars" aria-hidden="true">${peaks[p.id].map((h) => `<i style="height:${h}%"></i>`).join("")}</div><input type="range" min="0" max="1" value="0" step="0.1" aria-label="Posição da narração" disabled></div>
  <div class="clock"><span id="elapsed">0:00</span><span id="duration">–:––</span></div>
  <div class="transport">${jump(-1)}<button id="listenNow" aria-label="Ouvir história">${switchIcon(false)}</button>${jump(1)}</div>
+ <div class="linkInfo" hidden><span>Áudio + Libras</span><span id="segment"></span></div>
  <div class="subtitles" hidden></div>
  <div class="accessControls">
  <button data-preference="captions"><b aria-hidden="true">CC</b> Legendas</button>
@@ -963,11 +965,33 @@ function story(p) {
     );
   }
   function sync() {
-    player.toggleAttribute("data-playing", !player.paused);
-    play.innerHTML = switchIcon(!player.paused);
+    const link = linked(player);
+    const playing = link ? link.playing : !player.paused;
+    const info = $(".deck .linkInfo");
+    info.hidden = !link;
+    if (link) {
+      $("#segment").textContent =
+        link.message ||
+        (link.ended
+          ? "Concluído"
+          : (link.playing ? "" : "Pausado · ") +
+            "Trecho " +
+            (link.index + 1) +
+            " de " +
+            link.total);
+    }
+    play.innerHTML = switchIcon(playing);
     play.setAttribute(
       "aria-label",
-      player.paused ? "Ouvir história" : "Pausar história",
+      link
+        ? playing
+          ? "Pausar áudio e Libras"
+          : link.ended
+            ? "Repetir áudio e Libras"
+            : "Retomar áudio e Libras"
+        : player.paused
+          ? "Ouvir história"
+          : "Pausar história",
     );
     refreshTime();
   }
@@ -980,9 +1004,12 @@ function story(p) {
     player.ontimeupdate =
     player.ondurationchange =
       refreshTime;
+  player.addEventListener("guidechange", sync);
   player.onplay = player.onpause = player.onended = sync;
   player.onerror = fail;
   play.onclick = () => {
+    const link = linked(player);
+    if (link) return link.playing ? link.pause() : link.resume();
     if (!player.paused) player.pause();
     else {
       $("#audioError").textContent = "";
@@ -998,25 +1025,33 @@ function story(p) {
       "Velocidade de reprodução " + rate.textContent,
     );
   };
+  function move(time) {
+    const link = linked(player);
+    if (link) link.seek(time);
+    else player.currentTime = time;
+  }
   seek.oninput = () => {
-    player.currentTime = Number(seek.value);
+    move(Number(seek.value));
     refreshTime();
   };
   document.querySelectorAll("[data-jump]").forEach(
     (b) =>
       (b.onclick = () => {
         if (!seek.disabled)
-          player.currentTime = Math.max(
-            0,
-            Math.min(
-              player.duration,
-              player.currentTime + Number(b.dataset.jump),
+          move(
+            Math.max(
+              0,
+              Math.min(
+                player.duration,
+                player.currentTime + Number(b.dataset.jump),
+              ),
             ),
           );
         refreshTime();
       }),
   );
   closeNarration = () => {
+    player.removeEventListener("guidechange", sync);
     player.onplay =
       player.onpause =
       player.onended =
@@ -1035,7 +1070,7 @@ function story(p) {
 function about() {
   main.innerHTML = `<section class="story"><h1>Sobre o iGuide</h1><p>Guia de Cabrobó, Pernambuco, com base no inventário turístico municipal da SEPLAC. Os mapas usam dados do <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. As imagens foram aprimoradas com IA a partir de fotos do inventário turístico. Alguns detalhes podem diferir do local real. As imagens da Ponte da Ilha de Assunção e do Arquipélago Fluvial são reconstruções ilustrativas por IA com base em fotos da Pulsar. Uso público pendente de autorização. Narração sintética de demonstração com Piper, voz pt_BR Faber.</p>
  <p>As posições da Matriz e da Ponte são estimadas. Respeite os acessos autorizados e as orientações das comunidades. Use o guia apenas em local seguro.</p>
- <h2>Privacidade</h2><p>O guia usa sua localização enquanto a página está visível e o guia está ativo. As coordenadas do visitante não são enviadas à API. O navegador guarda os identificadores dos locais salvos e descobertos, as preferências de leitura, o catálogo e os arquivos offline. A audiodescrição usa a síntese de voz do dispositivo, que pode depender de serviços online. Se ativar o VLibras, o navegador carrega o tradutor externo e envia ao serviço a história completa do atrativo ou o resumo da ficha. Outras seleções de texto também são enviadas para tradução. A hospedagem pode registrar dados técnicos de acesso, como IP e caminhos solicitados.</p>
+ <h2>Privacidade</h2><p>O guia usa sua localização enquanto a página está visível e o guia está ativo. As coordenadas do visitante não são enviadas à API. O navegador guarda os identificadores dos locais salvos e descobertos, as preferências de leitura, o catálogo e os arquivos offline. A audiodescrição usa a síntese de voz do dispositivo, que pode depender de serviços online. Se ativar o VLibras, o navegador carrega o tradutor externo e usa a tradução automática preparada para o áudio. Para as fichas sem áudio, envia o resumo ao serviço. Outras seleções de texto também são enviadas para tradução. A hospedagem pode registrar dados técnicos de acesso, como IP e caminhos solicitados.</p>
  <p>Para remover os áudios, acesse Guia. Para apagar todo o conteúdo local e revogar permissões, use as configurações do site no navegador.</p><button id="erase" class="secondary">Apagar salvos e descobertas</button></section>`;
 }
 const lengths = {

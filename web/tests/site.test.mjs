@@ -106,7 +106,8 @@ test("Cada foto tem descrição e cada gravação tem a transcrição completa e
     const track = cues[p.id];
     assert.equal(track.map(([, line]) => line).join(" "), p.transcript, p.id);
     let last = -1;
-    for (const [start, line] of track) {
+    for (const [start, line, gloss] of track) {
+      assert.ok(gloss?.trim(), p.id + " sem glosas em " + start);
       assert.ok(
         Number.isFinite(start) && start >= 0 && start > last && line.trim(),
         p.id,

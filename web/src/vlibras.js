@@ -1,3 +1,5 @@
+import { linkPlayback } from "./sync.js";
+import { cues } from "./cues.js";
 const root = "https://vlibras.gov.br/app";
 let current;
 
@@ -18,6 +20,7 @@ export function stopLibras() {
   if (!current) return;
   const last = current;
   current = null;
+  last.link?.dispose();
   clearInterval(last.monitor);
   last.abort.abort();
   const restoreFocus = document.activeElement === last.frame;
@@ -90,6 +93,14 @@ function fitWidget(session) {
     #vlibras-app-content .touch-none.absolute.inset-0 { pointer-events:none }
     #vlibras-app-content iframe { max-width:100% }
   `;
+  if (session.link)
+    style.textContent += `
+    #main-action-speed-options,
+    #vlibras-app-content > .absolute.bottom-15,
+    #vlibras-app-content [data-slot="main-action"] { display:none !important }
+    #vlibras-app-content .grid:has(>#main-action-speed-options) {
+      grid-template-columns:repeat(3,1fr) !important;
+    }`;
   shadow.append(style);
   session.styled = shadow;
 }
@@ -147,7 +158,7 @@ async function waitForAvatar(session) {
   }
 }
 
-export async function openLibras(place) {
+export async function openLibras(place, audio) {
   if (current) return stopLibras();
   const dock = document.getElementById("signDock");
   const text = place?.transcript || place?.summary;
@@ -162,6 +173,14 @@ export async function openLibras(place) {
   if (!navigator.onLine) return unavailable();
   const session = (current = mount(dock));
   const { view, doc } = session;
+  if (audio && cues[place.id]) {
+    session.link = linkPlayback(
+      audio,
+      cues[place.id],
+      () => view.vlibras,
+      unavailable,
+    );
+  }
   status("Carregando o avatar…");
   requestAnimationFrame(() => {
     if (session !== current) return;
@@ -195,6 +214,11 @@ export async function openLibras(place) {
     if (!player || current !== session) return;
     if (player.isPlayingWelcome && !player.isWelcomeFinished) player.stop?.();
     dock.classList.remove("loading");
+    if (session.link) {
+      status("");
+      session.link.ready();
+      return;
+    }
     status(
       place.transcript ? "Traduzindo a história…" : "Traduzindo o resumo…",
     );

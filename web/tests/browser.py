@@ -6,6 +6,12 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
     context = browser.new_context(geolocation={'latitude':-8.52061,'longitude':-39.30717,'accuracy':5},permissions=['geolocation'])
     page = context.new_page()
+    def wait_until(expression):
+        for _ in range(100):
+            if page.evaluate(expression):
+                return
+            page.wait_for_timeout(40)
+        raise AssertionError(expression)
     errors = []
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_default_timeout(6000)
@@ -124,7 +130,17 @@ with sync_playwright() as pw:
               parent.requests.push(text);
               return new Promise(resolve => parent.finish = resolve);
             },
-            play(gloss) {parent.played.push(gloss)}
+            status: 'idle', countGloss: {count:0,max:0},
+            pause() {this.status='paused'},
+            stop() {this.status='idle';this.countGloss={count:0,max:0}},
+            setSpeed(r) {this.rate=r},
+            play(gloss) {
+              if(gloss) {
+                parent.played.push(gloss);
+                this.countGloss={count:1,max:7};
+              }
+              this.status='playing';
+            }
         };"""))
     page.evaluate('window.requests=[]; window.played=[]')
     page.click('main .librasLink')
@@ -133,17 +149,71 @@ with sync_playwright() as pw:
     expect(frame).to_be_visible()
     expect(page.locator('main .librasLink')).to_have_attribute('aria-expanded','true')
     expect(page.locator('#librasStatus')).to_contain_text('avatar')
-    expected = page.locator('#transcript p').all_text_contents()
     assert page.evaluate('window.requests') == []
     assert page.evaluate('typeof window.VLibras') == 'undefined'
     expect(page.frame_locator('#signDock iframe').locator('script[src*=vlibras-plugin]')).to_have_count(1)
+    # Pausa durante o carregamento, sem iniciar o som quando o avatar fica pronto.
+    page.click('#listenNow')
+    seek = page.locator('.wave input')
+    seek.evaluate("el=>{el.value=0;el.dispatchEvent(new Event('input'))}")
     frame.evaluate('el=>el.contentWindow.vlibras.isWelcomeFinished=true')
-    expect(page.locator('#librasStatus')).to_contain_text('Traduzindo')
-    assert page.evaluate('window.requests') == [' '.join(expected)]
-    assert frame.evaluate('el=>el.contentWindow.opens') == 1
-    page.evaluate("window.finish('SINAIS')")
     expect(page.locator('#librasStatus')).to_be_empty()
-    assert page.evaluate('window.played') == ['SINAIS']
+    assert frame.evaluate('el=>el.contentWindow.opens') == 1
+    assert page.evaluate('window.played') == []
+    segment = page.locator('#segment')
+    expect(segment).to_contain_text('Pausado')
+    page.click('#listenNow')
+    wait_until("document.querySelector('.deck audio').currentTime > .12")
+    assert page.evaluate('window.requests') == []
+    assert page.evaluate('window.played[0]').startswith('IMAGINE CABROBÓ')
+    page.click('#listenNow')
+    assert frame.evaluate("el=>el.contentWindow.vlibras.status") == 'paused'
+    audio = page.locator('.deck audio')
+    position = audio.evaluate('a=>a.currentTime')
+    page.wait_for_timeout(150)
+    assert audio.evaluate('a=>a.paused && a.currentTime') == position
+    page.click('#listenNow')
+    assert frame.evaluate("el=>el.contentWindow.vlibras.status") == 'playing'
+    assert page.evaluate('window.played.length') == 1
+    # A fala termina primeiro. A legenda só avança quando o avatar conclui.
+    audio.evaluate('a=>a.currentTime=4.39')
+    wait_until("document.querySelector('.deck audio').paused")
+    expect(page.locator('.deck .subtitles')).to_contain_text('Imagine Cabrobó')
+    expect(page.locator('#listenNow')).to_have_attribute('aria-label','Pausar áudio e Libras')
+    page.click('#listenNow')
+    expect(segment).to_contain_text('Pausado')
+    page.click('#listenNow')
+    assert audio.evaluate('a=>a.paused')
+    finish_sign = "el=>Object.assign(el.contentWindow.vlibras,{status:'idle',countGloss:{count:7,max:7}})"
+    frame.evaluate(finish_sign)
+    expect(segment).to_contain_text('Trecho 2 de')
+    expect(page.locator('.deck .subtitles')).to_contain_text('Entre o rio')
+    wait_until("document.querySelector('.deck audio').currentTime > 4.5")
+    assert page.evaluate('window.played.length') == 2
+    # Agora o avatar termina primeiro. O áudio continua sem pular para a frase seguinte.
+    frame.evaluate(finish_sign)
+    page.click('.speed')
+    wait_until("document.querySelector('#signDock iframe').contentWindow.vlibras.rate === 1.25")
+    assert audio.evaluate('a=>!a.paused')
+    expect(segment).to_contain_text('Trecho 2 de')
+    page.click('#listenNow')
+    page.click('[data-jump="10"]')
+    assert audio.evaluate('a=>a.paused && a.currentTime>=11.98')
+    page.click('[data-jump="-10"]')
+    expect(segment).to_contain_text('Pausado')
+    assert audio.evaluate('a=>a.paused && a.currentTime<8.92')
+    seek.evaluate("el=>{el.value=el.max;el.dispatchEvent(new Event('input'))}")
+    expect(segment).to_contain_text('Trecho 19 de 19')
+    page.click('#listenNow')
+    wait_until("!document.querySelector('.deck audio').paused")
+    frame.evaluate(finish_sign)
+    audio.evaluate('a=>a.currentTime=a.duration')
+    expect(segment).to_have_text('Concluído')
+    page.click('#listenNow')
+    expect(segment).to_contain_text('Trecho 1 de')
+    wait_until("!document.querySelector('.deck audio').paused")
+    page.click('#listenNow')
+    assert page.evaluate('window.played.length') == 4
     for width in [320,390,768,1024,1440]:
         page.set_viewport_size({'width':width,'height':844})
         for expanded in [True,False]:
@@ -166,13 +236,10 @@ with sync_playwright() as pw:
     expect(frame).to_be_visible()
     assert len(context.pages) == 1 and page.url == address
     expect(page.frame_locator('#signDock iframe').locator('script[src*=vlibras-plugin]')).to_have_count(1)
-    frame.evaluate('el=>el.contentWindow.vlibras.isWelcomeFinished=true')
-    expect(page.locator('#librasStatus')).to_contain_text('Traduzindo')
     page.evaluate("location.hash='local/ilha-grande'")
     expect(page.locator('main .story')).to_be_visible()
     expect(dock).to_be_hidden()
-    page.evaluate("window.finish('RESPOSTA ATRASADA')")
-    assert page.evaluate('window.played') == ['SINAIS']
+    assert page.evaluate('window.played.length') == 4
     page.click('main .librasLink')
     expect(page.frame_locator('#signDock iframe').locator('script[src*=vlibras-plugin]')).to_have_count(1)
     page.locator('#signDock iframe').evaluate('el=>el.contentWindow.vlibras.isWelcomeFinished=true')
@@ -181,7 +248,7 @@ with sync_playwright() as pw:
     page.evaluate("window.finish('')")
     expect(page.locator('#librasStatus')).to_contain_text('indisponível')
     expect(dock).to_be_hidden()
-    assert page.evaluate('window.played') == ['SINAIS']
+    assert page.evaluate('window.played.length') == 4
     assert len(context.pages) == 1
     assert not errors,errors
     print('OK: telas, fotos, salvos, mapa, áudio, GPS, offline e Libras no player')

@@ -1,3 +1,4 @@
+import { linked } from "./sync.js";
 import { openLibras, stopLibras } from "./vlibras.js";
 import { get, put } from "./catalog.js";
 import { descriptions } from "./descriptions.js";
@@ -51,7 +52,7 @@ document.addEventListener("click", (event) => {
     activePlayer?.pause();
     stopDescription();
   }
-  openLibras(activePlace);
+  openLibras(activePlace, activePlayer);
 });
 window.addEventListener("pagehide", () => {
   stopDescription();
@@ -77,25 +78,28 @@ export function captionPlayer(audio, currentPlace, box) {
   refresh = () => {
     const id = currentPlace()?.id;
     const time = audio.currentTime;
+    const link = linked(audio);
     let text = "";
     if (
       preferences.captions &&
       !audio.hasAttribute("data-describing") &&
       audio.hasAttribute("src") &&
       !audio.error &&
-      !audio.ended &&
-      (!audio.paused || time > 0)
+      (link ? !link.ended : !audio.ended && (!audio.paused || time > 0))
     ) {
       const track = cues[id] || [];
-      for (const [start, line] of track) {
-        if (start > time) break;
-        text = line;
-      }
+      if (link) text = track[link.index][1];
+      else
+        for (const [start, line] of track) {
+          if (start > time) break;
+          text = line;
+        }
     }
     if (box.textContent !== text) box.textContent = text;
     box.hidden = !text;
   };
   for (const event of [
+    "guidechange",
     "play",
     "timeupdate",
     "seeking",
@@ -132,6 +136,13 @@ export function describePhoto(player, place) {
     reset();
     window.speechSynthesis.cancel();
   };
+  player.addEventListener(
+    "guidechange",
+    () => {
+      if (linked(player)?.playing) stopDescription();
+    },
+    { signal: listeners.signal },
+  );
   player.addEventListener("play", () => stopDescription(), {
     signal: listeners.signal,
   });
@@ -139,6 +150,7 @@ export function describePhoto(player, place) {
     if (utterance) return stopDescription();
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance)
       return fallback();
+    linked(player)?.pause();
     player.pause();
     const line = new SpeechSynthesisUtterance(text.textContent);
     line.lang = "pt-BR";

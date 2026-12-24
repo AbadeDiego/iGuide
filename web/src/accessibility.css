@@ -284,10 +284,6 @@
   }
 }
 
-/* Ao pausar a história para ver Libras, mantenha só a legenda do avatar. */
-.deck:has(#signDock:not([hidden])) audio:not([data-playing]) ~ .subtitles {
-  display: none;
-}
 #signDock.loading + #librasStatus:not(:empty) {
   position: absolute;
   width: 1px;
@@ -298,4 +294,52 @@
 #signDock iframe:focus-visible {
   outline: 3px solid #0656b1;
   outline-offset: -3px;
+}
+
+.linkInfo:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  color: #555d6a;
+  margin: 12px 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+.linkInfo span:first-child {
+  color: #075aba;
+  font-weight: 650;
+}
+.linkInfo span:last-child {
+  text-align: right;
+}
+.deck .linkInfo:not([hidden]) + .subtitles {
+  margin: 0 auto;
+  max-width: none;
+  font-size: 1rem;
+  min-height: 4.2em;
+  padding: 10px 12px;
+  background: #f0f4fb;
+  color: #162233;
+  display: grid;
+  place-items: center;
+  line-height: 1.4;
+}
+.deck .linkInfo:not([hidden]) + .subtitles[hidden] {
+  display: none;
+}
+.largeText .deck .linkInfo:not([hidden]) + .subtitles {
+  font-size: 1.35rem;
+}
+.deck:has(.linkInfo:not([hidden])) .accessControls {
+  margin-block: 10px;
+}
+.deck:has(.linkInfo:not([hidden])) .transport {
+  margin-bottom: 8px;
+}
+.deck:has(.linkInfo:not([hidden])) #signDock:not(.expanded) iframe {
+  height: clamp(352px, 44svh, 420px);
 }
