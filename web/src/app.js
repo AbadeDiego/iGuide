@@ -883,6 +883,85 @@ const switchIcon = (playing) =>
 function jump(dir) {
   return `<button data-jump="${dir * 10}" aria-label="${dir < 0 ? "Voltar" : "Avançar"} 10 segundos"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path transform="translate(16 0) scale(${dir} 1)" d="M-2 5a12 12 0 1 0 8 1.6M-5 2l4 3-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="16" y="21" text-anchor="middle" font-size="11" font-weight="650" fill="currentColor">10</text></svg></button>`;
 }
+// Manter o mesmo iframe é essencial para preservar o avatar em execução.
+function signScreen(deck) {
+  const button = deck.querySelector("#fullSigns");
+  const events = new AbortController();
+  const options = { signal: events.signal };
+  const outside = [];
+  let active = false;
+  function leave() {
+    if (!active) return;
+    active = false;
+    if (document.fullscreenElement === deck)
+      document.exitFullscreen().catch(() => {});
+    deck.classList.remove("cinema");
+    document.documentElement.classList.remove("watching");
+    outside.splice(0).forEach((node) => (node.inert = false));
+    button.innerHTML = icon("full") + " Tela cheia";
+    button.setAttribute("aria-label", "Tela cheia com Libras");
+    const target = button.closest("[hidden]")
+      ? deck.querySelector(".librasLink")
+      : button;
+    target.focus({ preventScroll: true });
+    requestAnimationFrame(() => {
+      if (active || !button.isConnected || button.closest("[hidden]")) return;
+      const avatar = deck.querySelector("#signDock").getBoundingClientRect();
+      const controls = deck.querySelector(".transport").getBoundingClientRect();
+      if (avatar.top >= innerHeight || controls.bottom < 0)
+        button.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+  }
+  button.onclick = () => {
+    if (active) return leave();
+    active = true;
+    deck.classList.add("cinema");
+    document.documentElement.classList.add("watching");
+    button.innerHTML = icon("close") + " Sair";
+    button.setAttribute("aria-label", "Sair da tela cheia");
+    for (let node = deck; node !== document.body; node = node.parentElement) {
+      for (const sibling of node.parentElement.children) {
+        if (
+          sibling !== node &&
+          sibling instanceof HTMLElement &&
+          !sibling.inert
+        ) {
+          sibling.inert = true;
+          outside.push(sibling);
+        }
+      }
+    }
+    button.focus({ preventScroll: true });
+    // Em navegadores sem a API, o cartão já ocupa a área visível.
+    if (document.fullscreenEnabled && deck.requestFullscreen)
+      deck.requestFullscreen().catch(() => {});
+  };
+  document.addEventListener(
+    "fullscreenchange",
+    () => {
+      if (document.fullscreenElement !== deck) leave();
+      else if (!active) document.exitFullscreen().catch(() => {});
+    },
+    options,
+  );
+  const key = (e) => {
+    if (active && e.key === "Escape") leave();
+  };
+  document.addEventListener("keydown", key, options);
+  deck.addEventListener(
+    "guideframe",
+    (e) => e.detail.addEventListener("keydown", key, options),
+    options,
+  );
+  return {
+    leave,
+    dispose() {
+      leave();
+      events.abort();
+    },
+  };
+}
+
 function story(p) {
   const back = `<a class="return" href="#${previous}" aria-label="Voltar para ${tabs[previous]}">${icon("back")}</a>`;
   const libras = `<button class="librasLink" type="button" aria-controls="signDock" aria-expanded="false" aria-label="Libras, traduzir ${p.transcript ? "história completa" : "resumo"} nesta tela">Libras</button>`;
@@ -914,7 +993,7 @@ function story(p) {
  <div class="wave" aria-hidden="false"><div class="bars" aria-hidden="true">${peaks[p.id].map((h) => `<i style="height:${h}%"></i>`).join("")}</div><input type="range" min="0" max="1" value="0" step="0.1" aria-label="Posição da narração" disabled></div>
  <div class="clock"><span id="elapsed">0:00</span><span id="duration">–:––</span></div>
  <div class="transport">${jump(-1)}<button id="listenNow" aria-label="Ouvir história">${switchIcon(false)}</button>${jump(1)}</div>
- <div class="linkInfo" hidden><span>Áudio + Libras</span><span id="segment"></span></div>
+ <div class="linkInfo" hidden><span>Áudio + Libras</span><span id="segment"></span><button type="button" id="fullSigns" aria-label="Tela cheia com Libras">${icon("full")} Tela cheia</button></div>
  <div class="subtitles" hidden></div>
  <div class="accessControls">
  <button data-preference="captions"><b aria-hidden="true">CC</b> Legendas</button>
@@ -946,6 +1025,7 @@ function story(p) {
     rate = $(".speed");
   captionPlayer(player, () => p, $(".deck .subtitles"));
   describePhoto(player, p);
+  const screenMode = signScreen($(".deck"));
   const bars = [...document.querySelectorAll(".bars i")];
   const rates = [1, 1.25, 1.5, 1.75, 2, 0.75];
   const fmt = (n) =>
@@ -969,6 +1049,7 @@ function story(p) {
     const playing = link ? link.playing : !player.paused;
     const info = $(".deck .linkInfo");
     info.hidden = !link;
+    if (!link) screenMode.leave();
     if (link) {
       $("#segment").textContent =
         link.message ||
@@ -1051,6 +1132,7 @@ function story(p) {
       }),
   );
   closeNarration = () => {
+    screenMode.dispose();
     player.removeEventListener("guidechange", sync);
     player.onplay =
       player.onpause =

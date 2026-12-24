@@ -170,6 +170,18 @@ with sync_playwright() as pw:
     assert frame.evaluate("el=>el.contentWindow.vlibras.status") == 'paused'
     audio = page.locator('.deck audio')
     position = audio.evaluate('a=>a.currentTime')
+    page.click('#fullSigns')
+    expect(page.locator('.deck.cinema')).to_be_visible()
+    for width,height in [(320,640),(390,844),(844,390),(1280,800)]:
+        page.set_viewport_size({'width':width,'height':height})
+        assert page.evaluate('''() => ['#signDock iframe','.deck .subtitles','#fullSigns',
+        '#listenNow','.speed','.wave','.deck [data-preference=captions]'].every(s=>{
+            const r=document.querySelector(s).getBoundingClientRect();
+            return r.width>0 && r.height>0 && r.left>=0 && r.top>=0 &&
+              r.bottom<=innerHeight+1 && r.right<=innerWidth+1
+        })'''), (width,height)
+    page.click('#fullSigns')
+    expect(page.locator('.deck.cinema')).to_have_count(0)
     page.wait_for_timeout(150)
     assert audio.evaluate('a=>a.paused && a.currentTime') == position
     page.click('#listenNow')

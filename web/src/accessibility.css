@@ -343,3 +343,179 @@
 .deck:has(.linkInfo:not([hidden])) #signDock:not(.expanded) iframe {
   height: clamp(352px, 44svh, 420px);
 }
+
+#fullSigns {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  min-height: 44px;
+  flex: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 24px;
+  background: #edf4ff;
+  color: #0754ad;
+}
+#fullSigns svg {
+  width: 17px;
+  height: 17px;
+}
+@container (max-width: 370px) {
+  .linkInfo span:first-child {
+    display: none;
+  }
+}
+html.watching,
+html.watching body {
+  overflow: hidden;
+}
+.deck.cinema {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  padding: max(6px, env(safe-area-inset-top))
+    max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at top, #263142, #101318 75%);
+  color: white;
+  display: grid;
+  justify-content: center;
+  align-items: center;
+  overflow: auto;
+  grid-template-columns: 52px minmax(0, min(680px, 100% - 104px)) 52px;
+  grid-template-rows: auto minmax(265px, 1fr) auto auto auto auto;
+  grid-template-areas: "info info info" "sign sign sign" "cc cc cc" "line line line" "time time time" "toggle play speed";
+}
+.deck.cinema > :is(details, #voiceStatus, #audioError, #librasStatus),
+.deck.cinema .soundLine > div,
+.deck.cinema .accessControls :is(#describe, .librasLink) {
+  display: none;
+}
+.deck.cinema .linkInfo:not([hidden]) {
+  grid-area: info;
+  color: #ced7e6;
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.deck.cinema .linkInfo span:first-child {
+  color: #91c7ff;
+}
+.deck.cinema #fullSigns,
+.deck.cinema .speed {
+  color: white;
+  background: #ffffff1c;
+}
+.deck.cinema #signDock {
+  grid-area: sign;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  max-width: none;
+  align-self: stretch;
+  border-radius: 22px;
+}
+.deck.cinema .linkInfo:not([hidden]) ~ #signDock iframe {
+  height: 100%;
+}
+.deck.cinema .linkInfo:not([hidden]) + .subtitles {
+  grid-area: cc;
+  background: none;
+  color: white;
+  font-weight: 500;
+  font-size: clamp(17px, 2.4vh, 25px);
+  padding: 10px 0;
+  min-height: 3.9em;
+  line-height: 1.3;
+}
+.largeText .deck.cinema .linkInfo:not([hidden]) + .subtitles {
+  font-size: 1.45rem;
+}
+.deck.cinema .wave {
+  grid-area: line;
+  height: 36px;
+  margin-top: 4px;
+}
+.deck.cinema .bars i {
+  background: #555b66;
+}
+.deck.cinema .bars .passed {
+  background: #69baff;
+}
+.deck.cinema .clock {
+  grid-area: time;
+  color: #c4cbd7;
+  margin: 0;
+}
+.deck.cinema .transport {
+  grid-area: play;
+  margin: 0;
+  gap: clamp(2px, 3vw, 28px);
+}
+.deck.cinema .transport button {
+  color: white;
+}
+.deck.cinema #listenNow {
+  background: white;
+  color: #101318;
+  width: 58px;
+  height: 58px;
+}
+.deck.cinema .soundLine {
+  grid-area: speed;
+}
+.deck.cinema .speed {
+  width: 52px;
+}
+.deck.cinema .accessControls {
+  grid-area: toggle;
+  display: block;
+  padding: 0;
+  background: none;
+  margin: 0;
+}
+.deck.cinema .accessControls button {
+  font-size: 0;
+  width: 48px;
+  background: #ffffff18;
+  color: white;
+  padding: 0;
+}
+.deck.cinema .accessControls button[aria-pressed="true"] {
+  color: #83c3ff;
+  background: #277ed938;
+}
+.deck.cinema .accessControls b {
+  display: inline-block;
+  font-size: 13px;
+}
+@media (orientation: landscape) and (max-height: 650px),
+  (min-aspect-ratio: 3/2) and (min-width: 1000px) {
+  .deck.cinema {
+    grid-template-columns: minmax(230px, 1.36fr) 48px minmax(148px, 1fr) 52px;
+    grid-template-rows: auto minmax(80px, 1fr) auto auto auto;
+    grid-template-areas: "sign info info info" "sign cc cc cc" "sign line line line" "sign time time time" "sign toggle play speed";
+  }
+  .deck.cinema #signDock {
+    width: calc(100% - 16px);
+  }
+  .deck.cinema .transport {
+    gap: 0;
+  }
+  .deck.cinema .linkInfo span:first-child {
+    display: none;
+  }
+  .deck.cinema .linkInfo:not([hidden]) + .subtitles {
+    max-height: 100%;
+    overflow: auto;
+    min-height: 0;
+  }
+}

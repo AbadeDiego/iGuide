@@ -54,6 +54,9 @@ function mount(dock) {
   dock.append(frame);
   const view = frame.contentWindow;
   const doc = frame.contentDocument;
+  dock.dispatchEvent(
+    new CustomEvent("guideframe", { bubbles: true, detail: doc }),
+  );
   doc.documentElement.lang = "pt-BR";
   doc.title = "VLibras";
   const style = doc.createElement("style");
@@ -95,6 +98,7 @@ function fitWidget(session) {
   `;
   if (session.link)
     style.textContent += `
+    button[aria-label="Expandir"],
     #main-action-speed-options,
     #vlibras-app-content > .absolute.bottom-15,
     #vlibras-app-content [data-slot="main-action"] { display:none !important }
@@ -183,7 +187,7 @@ export async function openLibras(place, audio) {
   }
   status("Carregando o avatar…");
   requestAnimationFrame(() => {
-    if (session !== current) return;
+    if (session !== current || dock.closest(".cinema")) return;
     const { top, bottom } = dock.getBoundingClientRect();
     const safeBottom = innerWidth <= 850 ? 92 : 28;
     const distance = Math.min(top - 84, bottom - innerHeight + safeBottom);
