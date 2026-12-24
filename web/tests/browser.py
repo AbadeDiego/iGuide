@@ -189,7 +189,19 @@ with sync_playwright() as pw:
     assert page.evaluate('window.played.length') == 1
     # A tela cheia não remove o iframe e ignora a pausa interna entre trechos.
     page.click('#fullSigns')
+    expect(page.locator('.deck.cinema')).to_be_visible()
+    initial = frame.bounding_box()
     expect(page.locator('.deck.quiet')).to_be_attached(timeout=6000)
+    page.wait_for_timeout(300)
+    enlarged = frame.bounding_box()
+    assert enlarged['width'] * enlarged['height'] > initial['width'] * initial['height']
+    for width, height in [(390,844),(844,390),(1280,800)]:
+        page.set_viewport_size({'width':width,'height':height})
+        box = frame.bounding_box()
+        captions = page.locator('.deck .subtitles').bounding_box()
+        assert box['width'] >= width - 24
+        assert box['y'] + box['height'] <= captions['y'] + 1
+        assert height - 15 <= captions['y'] + captions['height'] <= height
     expect(page.locator('.deck .subtitles')).to_be_visible()
     box = frame.bounding_box()
     page.mouse.click(box['x'] + box['width']/2, box['y'] + box['height']/2)

@@ -105,7 +105,20 @@ function fitWidget(session) {
     :host([data-quiet]) #vlibras-app-content > :is(:first-child,:last-child) {
       opacity:0 !important; pointer-events:none !important;
     }
-    :host([data-quiet]) #vlibras-app-content iframe { pointer-events:none !important }
+    :host([data-quiet]) #vlibras-app-content {
+      position:relative;
+      height:100dvh !important;
+    }
+    :host([data-quiet]) #vlibras-app-content iframe[title="vlibras-player"] {
+      position:absolute !important;
+      border:0 !important;
+      inset:0;
+      width:100% !important;
+      height:100% !important;
+      max-height:none !important;
+      margin:0 !important;
+      pointer-events:none !important;
+    }
     @media (prefers-reduced-motion:no-preference) {
       #vlibras-app-content > :is(:first-child,:last-child) {transition:opacity .24s ease}
     }

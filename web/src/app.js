@@ -936,6 +936,8 @@ function signScreen(deck) {
     keyboard = true;
     reveal();
   }
+  // Um toque sobre a legenda pode reposicionar o botão de pausa sob o dedo.
+  let revealOnly = false;
   function listen(surface, signal) {
     const capture = { capture: true, signal };
     surface.addEventListener("keydown", key, capture);
@@ -944,13 +946,19 @@ function signScreen(deck) {
       () => {
         if (!active) return;
         keyboard = false;
+        revealOnly = deck.classList.contains("quiet");
         holding = true;
         reveal();
       },
       capture,
     );
-    const release = () => {
+    const release = (event) => {
       if (!active) return;
+      if (event.type === "click" && revealOnly && event.detail) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        revealOnly = false;
+      }
       holding = false;
       reveal();
     };

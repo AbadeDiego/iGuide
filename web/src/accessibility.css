@@ -520,16 +520,52 @@ html.watching body {
   }
 }
 
-/* Reservar o espaço evita mover as mãos do avatar e a legenda durante a transição. */
+/* O avatar e a legenda dividem a tela sem sobreposição. */
+.deck.cinema.quiet {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas: "sign" "cc";
+  padding: max(8px, env(safe-area-inset-top))
+    max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+}
+.deck.cinema.quiet #signDock {
+  width: 100%;
+  min-height: 0;
+  border-radius: clamp(16px, 3vmin, 30px);
+}
+.deck.cinema.quiet .linkInfo:not([hidden]) + .subtitles {
+  width: min(100%, 72ch);
+  min-height: 0;
+  max-height: 42dvh;
+  overflow: auto;
+  padding: clamp(9px, 1.6dvh, 18px) 4px 2px;
+  line-height: 1.32;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
 .deck.cinema
   > :is(.linkInfo, .soundLine, .wave, .clock, .transport, .accessControls) {
   transition: opacity 0.18s ease;
 }
 .deck.cinema.quiet
   > :is(.linkInfo, .soundLine, .wave, .clock, .transport, .accessControls) {
+  grid-area: sign;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   opacity: 0;
   pointer-events: none;
-  transition-duration: 0.32s;
+  transition: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .deck.cinema.quiet #signDock {
+    animation: guideFocus 240ms ease-out;
+  }
+  @keyframes guideFocus {
+    from { opacity: 0.86; transform: scale(0.99); }
+    to { opacity: 1; transform: scale(1); }
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .deck.cinema
