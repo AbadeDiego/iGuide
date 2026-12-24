@@ -1,4 +1,4 @@
-import { openLibras } from "./vlibras.js";
+import { openLibras, stopLibras } from "./vlibras.js";
 import { get, put } from "./catalog.js";
 import { descriptions } from "./descriptions.js";
 import { cues } from "./cues.js";
@@ -12,6 +12,7 @@ let refresh = () => {};
 let stopDescription = () => {};
 let listeners;
 let activePlayer;
+let activePlace;
 
 function updatePreferences() {
   document.documentElement.classList.toggle("largeText", preferences.largeText);
@@ -34,20 +35,34 @@ document.addEventListener("click", (e) => {
     put("iguide." + key, preferences[key]);
     updatePreferences();
   }
-  if (e.target.closest(".librasLink")) {
+});
+
+// O VLibras captura cliques no corpo da página ao abrir. Preserve o comando do guia.
+document.addEventListener(
+  "click",
+  (event) => {
+    if (!event.target.closest(".librasLink")) return;
+    event.preventDefault();
+    event.stopPropagation();
     activePlayer?.pause();
     stopDescription();
     panel.close();
-    openLibras();
-  }
+    openLibras(activePlace);
+  },
+  true,
+);
+window.addEventListener("pagehide", () => {
+  stopDescription();
+  stopLibras();
 });
-window.addEventListener("pagehide", () => stopDescription());
 updatePreferences();
 
-export function clearAccess() {
+export function clearAccess(place) {
   listeners?.abort();
   stopDescription();
+  stopLibras();
   activePlayer = null;
+  activePlace = place;
   refresh = stopDescription = () => {};
   document.querySelector("#guideLibrasStatus").textContent = "";
 }

@@ -27,15 +27,28 @@ function loadWidget() {
   return pending;
 }
 
+let current;
+
 function status(message) {
   const box =
     document.querySelector("#librasStatus") ||
-    document.querySelector("#guideLibrasStatus");
-  box.textContent = message;
+    document.querySelector("#guideLibrasStatus") ||
+    document.querySelector("#service");
+  if (box) box.textContent = message;
 }
+
+export function stopLibras() {
+  if (!current) return;
+  const last = current;
+  current = null;
+  if (last.started) window.vlibras?.stop?.();
+  status("");
+}
+
 function unavailable() {
+  stopLibras();
   status(
-    "VLibras indisponível. Verifique a conexão e toque em Libras para tentar novamente. O texto continua disponível.",
+    "VLibras indisponível. Verifique a conexão e tente novamente. O texto continua disponível.",
   );
 }
 
@@ -47,35 +60,85 @@ window.addEventListener(
       event.target.src.startsWith(root + "/vlibras-plugin-app")
     ) {
       event.target.remove();
-      unavailable();
+      if (current) unavailable();
     }
   },
   true,
 );
 
-export async function openLibras() {
+// O widget v7 publica um novo objeto de estado a cada evento do player.
+// Abrir o painel não indica que o avatar terminou de carregar ou de saudar.
+async function waitForAvatar(request) {
+  const limit = Date.now() + 120000;
+  let opened = false;
+  while (current === request) {
+    const player = window.vlibras;
+    if (player?.isOpen) opened = true;
+    if (opened && !player?.isOpen) {
+      stopLibras();
+      return;
+    }
+    if (!navigator.onLine || player?.isBroken || Date.now() >= limit)
+      throw Error();
+    if (
+      player?.isLoaded &&
+      player.isOpen &&
+      (player.isWelcomeFinished ||
+        (player.isPlayingWelcome && player.status === "playing")) &&
+      typeof player.translate === "function" &&
+      typeof player.play === "function"
+    ) {
+      return player;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+}
+
+export async function openLibras(place) {
   const transcript = document.querySelector("#transcript");
   if (transcript) transcript.open = true;
   if (!navigator.onLine) return unavailable();
-  const screen = document.querySelector("main").firstElementChild;
-  status("Carregando o VLibras…");
+  if (current?.pending && current.place === place) return;
+  stopLibras();
+  const request = (current = { place, pending: true, started: false });
+  const text = place?.transcript || place?.summary;
+  const label = place?.transcript ? "a história completa" : "o resumo";
+  status("Carregando o avatar do VLibras…");
   try {
     await loadWidget();
-    if (!screen?.isConnected) return;
+    if (current !== request) return;
     new window.VLibras.Widget({ rootPath: root, position: "R" });
-    const widget = window.VLibrasWidget;
-    // Algumas versões restauram o painel automaticamente.
     const app = document.getElementById("vlibras-app-root");
     const loading = document.querySelector(
       'script[src^="' + root + '/vlibras-plugin-app"]',
     );
-    if (app || !loading) {
-      widget?.open?.();
+    if (app || !loading) window.VLibrasWidget?.open?.();
+    if (!text) {
+      status(
+        "Abra um atrativo e toque em Libras para traduzir a história completa.",
+      );
+      current = null;
+      return;
     }
+    const player = await waitForAvatar(request);
+    if (!player || current !== request) return;
+    // Equivale a "Pular" na apresentação inicial, sem interromper a história.
+    if (player.isPlayingWelcome && !player.isWelcomeFinished) player.stop?.();
+    status("Traduzindo " + label + " para Libras…");
+    // Separar tradução e reprodução permite descartar respostas de outra tela.
+    const gloss = await player.translate(text);
+    if (current !== request) return;
+    if (!window.vlibras?.isOpen) return stopLibras();
+    if (typeof gloss !== "string" || !gloss.trim()) throw Error();
+    window.vlibras.play(gloss);
+    request.started = true;
+    request.pending = false;
     status(
-      "Quando o avatar aparecer, toque em uma frase para traduzi-la. Se o painel estiver fechado, use o botão azul de Libras.",
+      "O avatar recebeu " +
+        label +
+        ". Use os controles do VLibras para pausar ou repetir.",
     );
   } catch {
-    if (screen?.isConnected) unavailable();
+    if (current === request) unavailable();
   }
 }

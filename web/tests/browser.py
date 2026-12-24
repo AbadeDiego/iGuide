@@ -117,19 +117,47 @@ with sync_playwright() as pw:
     page.route('https://vlibras.gov.br/app/vlibras-plugin.js', lambda route: route.fulfill(
         content_type='text/javascript',
         body="""window.VLibras = {Widget: function() {}};
-        window.VLibrasWidget = {open: () => window.opens = (window.opens || 0)+1};"""))
+        window.VLibrasWidget = {open() {window.opens = (window.opens || 0)+1}};
+        window.requests = [];
+        window.played = [];
+        window.vlibras = {
+            isLoaded: true, isOpen: true, isWelcomeFinished: false,
+            translate(text) {
+              requests.push(text);
+              return new Promise(resolve => window.finish = resolve);
+            },
+            play(gloss) {played.push(gloss)},
+            stop() {window.stops = (window.stops || 0) + 1}
+        };"""))
     page.click('main .librasLink')
     expect(page.locator('#librasStatus')).to_contain_text('avatar')
+    expected = page.locator('#transcript p').all_text_contents()
+    assert page.evaluate('window.requests') == []
+    page.evaluate('window.vlibras.isWelcomeFinished = true')
+    expect(page.locator('#librasStatus')).to_contain_text('Traduzindo')
+    assert page.evaluate('window.requests') == [' '.join(expected)]
+    page.click('main .librasLink')
     assert page.evaluate('window.opens') == 1
+    page.evaluate("window.finish('SINAIS')")
+    expect(page.locator('#librasStatus')).to_contain_text('recebeu')
+    assert page.evaluate('window.played') == ['SINAIS']
     page.click('#access')
     page.click('#accessPanel .librasLink')
     expect(page.locator('#accessPanel')).not_to_be_visible()
     assert page.evaluate('window.opens') == 2
+    assert page.evaluate('window.stops') == 1
     assert len(context.pages) == 1 and page.url == address
     assert page.evaluate('document.querySelectorAll("script[src*=vlibras-plugin]").length') == 1
     page.evaluate("location.hash='local/ilha-grande'")
+    expect(page.locator('main .story')).to_be_visible()
+    page.evaluate("window.finish('RESPOSTA ATRASADA')")
+    assert page.evaluate('window.played') == ['SINAIS']
     page.click('main .librasLink')
-    expect(page.locator('#librasStatus')).to_contain_text('avatar')
+    expect(page.locator('#librasStatus')).to_contain_text('resumo')
+    assert page.evaluate('window.requests.at(-1)') == page.locator('.story p').first.inner_text()
+    page.evaluate("window.finish('')")
+    expect(page.locator('#librasStatus')).to_contain_text('indisponível')
+    assert page.evaluate('window.played') == ['SINAIS']
     assert len(context.pages) == 1
     assert not errors,errors
     print('OK: telas, fotos, salvos, mapa, áudio, GPS, modo offline e permissão negada')

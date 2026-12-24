@@ -884,7 +884,7 @@ function jump(dir) {
 }
 function story(p) {
   const back = `<a class="return" href="#${previous}" aria-label="Voltar para ${tabs[previous]}">${icon("back")}</a>`;
-  const libras = `<button class="librasLink" type="button" aria-label="Libras, tradução automática nesta tela">Libras</button>`;
+  const libras = `<button class="librasLink" type="button" aria-label="Libras, traduzir ${p.transcript ? "história completa" : "resumo"} nesta tela">Libras</button>`;
   const librasStatus = '<div id="librasStatus" role="status"></div>';
   if (p.latitude == null) {
     main.innerHTML = `<section class="story"><div class="line">${back}${bookmark(p)}</div><small>${escape(p.category)}</small><h1>${escape(p.name)}</h1><p>${escape(p.summary)}</p><p>Ficha do inventário municipal sem coordenadas individuais ou narração.</p>${libras}${librasStatus}</section>`;
@@ -1033,7 +1033,7 @@ function story(p) {
 function about() {
   main.innerHTML = `<section class="story"><h1>Sobre o iGuide</h1><p>Guia de Cabrobó, Pernambuco, com base no inventário turístico municipal da SEPLAC. Os mapas usam dados do <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. As imagens foram aprimoradas com IA a partir de fotos do inventário turístico. Alguns detalhes podem diferir do local real. As imagens da Ponte da Ilha de Assunção e do Arquipélago Fluvial são reconstruções ilustrativas por IA com base em fotos da Pulsar. Uso público pendente de autorização. Narração sintética de demonstração com Piper, voz pt_BR Faber.</p>
  <p>As posições da Matriz e da Ponte são estimadas. Respeite os acessos autorizados e as orientações das comunidades. Use o guia apenas em local seguro.</p>
- <h2>Privacidade</h2><p>O guia usa sua localização enquanto a página está visível e o guia está ativo. As coordenadas do visitante não são enviadas à API. O navegador guarda os identificadores dos locais salvos e descobertos, as preferências de leitura, o catálogo e os arquivos offline. A audiodescrição usa a síntese de voz do dispositivo, que pode depender de serviços online. Se ativar o VLibras, o navegador carrega o tradutor externo e compartilha com ele o texto selecionado. A hospedagem pode registrar dados técnicos de acesso, como IP e caminhos solicitados.</p>
+ <h2>Privacidade</h2><p>O guia usa sua localização enquanto a página está visível e o guia está ativo. As coordenadas do visitante não são enviadas à API. O navegador guarda os identificadores dos locais salvos e descobertos, as preferências de leitura, o catálogo e os arquivos offline. A audiodescrição usa a síntese de voz do dispositivo, que pode depender de serviços online. Se ativar o VLibras, o navegador carrega o tradutor externo e envia ao serviço a história completa do atrativo ou o resumo da ficha. Outras seleções de texto também são enviadas para tradução. A hospedagem pode registrar dados técnicos de acesso, como IP e caminhos solicitados.</p>
  <p>Para remover os áudios, acesse Guia. Para apagar todo o conteúdo local e revogar permissões, use as configurações do site no navegador.</p><button id="erase" class="secondary">Apagar salvos e descobertas</button></section>`;
 }
 const lengths = {
@@ -1204,7 +1204,7 @@ function favorites() {
   };
 }
 function render() {
-  clearAccess();
+  clearAccess(detail);
   releaseFavorites?.();
   main.onkeydown = null;
   closeNarration?.();

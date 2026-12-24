@@ -1,3 +1,4 @@
+import { openLibras, stopLibras } from "./vlibras.js";
 import { catalog, get } from "./catalog.js";
 import { descriptions } from "./descriptions.js";
 const select = document.querySelector("#place");
@@ -18,9 +19,23 @@ function add(tag, text) {
 try {
   const { cached } = await catalog();
   for (const place of cached) select.add(new Option(place.name, place.id));
+  let place;
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (event.target !== activate) return;
+      event.stopPropagation();
+      openLibras(place);
+    },
+    true,
+  );
   function show() {
-    const place =
-      cached.find((p) => p.id === location.hash.slice(1)) || cached[0];
+    place = cached.find((p) => p.id === location.hash.slice(1)) || cached[0];
+    stopLibras();
+    service.textContent = "";
+    activate.textContent = place.transcript
+      ? "Traduzir história completa"
+      : "Traduzir resumo";
     select.value = place.id;
     document.querySelector("#back").href = "/#local/" + place.id;
     article.replaceChildren();
@@ -48,51 +63,3 @@ try {
     "Não foi possível abrir o catálogo. Reconecte-se e recarregue a página.";
   activate.disabled = true;
 }
-
-const root = "https://vlibras.gov.br/app";
-function failed() {
-  service.textContent =
-    "O VLibras está indisponível. Confira a conexão ou leia o texto abaixo.";
-  activate.hidden = false;
-  activate.disabled = false;
-  activate.textContent = "Tentar novamente";
-  activate.onclick = () => location.reload();
-}
-activate.onclick = () => {
-  if (!navigator.onLine) return failed();
-  activate.disabled = true;
-  service.textContent = "Carregando o VLibras…";
-  const script = document.createElement("script");
-  const timer = setTimeout(() => {
-    script.remove();
-    failed();
-  }, 15000);
-  script.src = root + "/vlibras-plugin.js";
-  script.onerror = () => {
-    clearTimeout(timer);
-    failed();
-  };
-  script.onload = () => {
-    clearTimeout(timer);
-    try {
-      new window.VLibras.Widget(root);
-      activate.hidden = true;
-      service.textContent =
-        "Toque no botão azul de Libras à direita. Quando o avatar aparecer, selecione uma frase abaixo.";
-    } catch {
-      failed();
-    }
-  };
-  document.body.append(script);
-};
-window.addEventListener(
-  "error",
-  (event) => {
-    if (
-      event.target instanceof HTMLScriptElement &&
-      event.target.src.startsWith(root + "/vlibras-plugin-app")
-    )
-      failed();
-  },
-  true,
-);
