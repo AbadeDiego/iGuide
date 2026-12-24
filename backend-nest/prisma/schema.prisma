@@ -17,6 +17,8 @@ model Story {
   longitude        Float?
   radius           Int?
   photoDescription String
+  audioSeconds     Int?
+  photoCredit      String?
   summary          String
   curiosity        String
   transcript       String
