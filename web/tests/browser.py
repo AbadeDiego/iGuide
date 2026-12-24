@@ -187,6 +187,16 @@ with sync_playwright() as pw:
     page.click('#listenNow')
     assert frame.evaluate("el=>el.contentWindow.vlibras.status") == 'playing'
     assert page.evaluate('window.played.length') == 1
+    # A tela cheia não remove o iframe e ignora a pausa interna entre trechos.
+    page.click('#fullSigns')
+    expect(page.locator('.deck.quiet')).to_be_attached(timeout=6000)
+    expect(page.locator('.deck .subtitles')).to_be_visible()
+    box = frame.bounding_box()
+    page.mouse.click(box['x'] + box['width']/2, box['y'] + box['height']/2)
+    expect(page.locator('.deck.quiet')).to_have_count(0)
+    page.keyboard.press('Escape')
+    expect(page.locator('.deck.cinema')).to_have_count(0)
+    assert page.evaluate('window.played.length') == 1
     # A fala termina primeiro. A legenda só avança quando o avatar conclui.
     audio.evaluate('a=>a.currentTime=4.39')
     wait_until("document.querySelector('.deck audio').paused")

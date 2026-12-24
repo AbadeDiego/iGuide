@@ -519,3 +519,21 @@ html.watching body {
     min-height: 0;
   }
 }
+
+/* Reservar o espaço evita mover as mãos do avatar e a legenda durante a transição. */
+.deck.cinema
+  > :is(.linkInfo, .soundLine, .wave, .clock, .transport, .accessControls) {
+  transition: opacity 0.18s ease;
+}
+.deck.cinema.quiet
+  > :is(.linkInfo, .soundLine, .wave, .clock, .transport, .accessControls) {
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: 0.32s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .deck.cinema
+    > :is(.linkInfo, .soundLine, .wave, .clock, .transport, .accessControls) {
+    transition: none !important;
+  }
+}

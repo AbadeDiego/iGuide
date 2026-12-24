@@ -890,9 +890,99 @@ function signScreen(deck) {
   const options = { signal: events.signal };
   const outside = [];
   let active = false;
+  const audio = deck.querySelector("audio");
+  let timer,
+    keyboard = false,
+    holding = false,
+    started = false;
+  function quiet(value) {
+    deck.classList.toggle("quiet", value);
+    const doc = deck.querySelector("#signDock iframe")?.contentDocument;
+    doc
+      ?.getElementById("vlibras-app-root")
+      ?.toggleAttribute("data-quiet", value);
+  }
+  function reveal() {
+    clearTimeout(timer);
+    quiet(false);
+    if (!active || keyboard || holding || !started || !linked(audio)?.playing)
+      return;
+    timer = setTimeout(() => quiet(true), 3200);
+  }
+  audio.addEventListener(
+    "playing",
+    () => {
+      if (!linked(audio) || started) return;
+      started = true;
+      reveal();
+    },
+    options,
+  );
+  audio.addEventListener(
+    "guidechange",
+    () => {
+      if (!linked(audio)?.playing) {
+        clearTimeout(timer);
+        timer = undefined;
+        quiet(false);
+        if (!linked(audio)) started = false;
+      } else if (active && !timer) reveal();
+    },
+    options,
+  );
+  function key(e) {
+    if (!active) return;
+    if (e.key === "Escape") return leave();
+    keyboard = true;
+    reveal();
+  }
+  function listen(surface, signal) {
+    const capture = { capture: true, signal };
+    surface.addEventListener("keydown", key, capture);
+    surface.addEventListener(
+      "pointerdown",
+      () => {
+        if (!active) return;
+        keyboard = false;
+        holding = true;
+        reveal();
+      },
+      capture,
+    );
+    const release = () => {
+      if (!active) return;
+      holding = false;
+      reveal();
+    };
+    for (const type of ["pointerup", "pointercancel", "click"])
+      surface.addEventListener(type, release, capture);
+    surface.addEventListener(
+      "pointermove",
+      (e) => {
+        if (
+          active &&
+          e.pointerType === "mouse" &&
+          (e.movementX || e.movementY)
+        ) {
+          keyboard = false;
+          holding = !!e.buttons;
+          reveal();
+        }
+      },
+      capture,
+    );
+  }
+  listen(document, events.signal);
+  deck.addEventListener(
+    "guideframe",
+    (e) => listen(e.detail.doc, e.detail.signal),
+    options,
+  );
   function leave() {
     if (!active) return;
     active = false;
+    holding = false;
+    reveal();
     if (document.fullscreenElement === deck)
       document.exitFullscreen().catch(() => {});
     deck.classList.remove("cinema");
@@ -912,10 +1002,12 @@ function signScreen(deck) {
         button.scrollIntoView({ block: "center", behavior: "instant" });
     });
   }
-  button.onclick = () => {
+  button.onclick = (event) => {
     if (active) return leave();
+    keyboard = event.detail === 0;
     active = true;
     deck.classList.add("cinema");
+    reveal();
     document.documentElement.classList.add("watching");
     button.innerHTML = icon("close") + " Sair";
     button.setAttribute("aria-label", "Sair da tela cheia");
@@ -942,15 +1034,6 @@ function signScreen(deck) {
       if (document.fullscreenElement !== deck) leave();
       else if (!active) document.exitFullscreen().catch(() => {});
     },
-    options,
-  );
-  const key = (e) => {
-    if (active && e.key === "Escape") leave();
-  };
-  document.addEventListener("keydown", key, options);
-  deck.addEventListener(
-    "guideframe",
-    (e) => e.detail.addEventListener("keydown", key, options),
     options,
   );
   return {
