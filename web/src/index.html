@@ -16,6 +16,7 @@
     <link rel="icon" href="/logo.svg" />
     <link rel="apple-touch-icon" href="/icons/192.png" />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/accessibility.css" />
     <script src="/vendor/leaflet.js"></script>
     <script type="module" src="/app.js"></script>
   </head>
@@ -27,14 +28,69 @@
           ><img width="38" height="38" src="/logo.svg" alt="" />iGuide</a
         >
         <nav aria-label="Principal"></nav>
-        <a class="place" href="#mapa">Cabrobó, PE</a>
+        <div class="headerTools">
+          <a class="place" href="#mapa">Cabrobó, PE</a>
+          <button
+            id="access"
+            aria-label="Acessibilidade"
+            title="Acessibilidade"
+            aria-haspopup="dialog"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="25"
+              height="25"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <circle
+                cx="12"
+                cy="6.5"
+                r="1.5"
+                fill="currentColor"
+                stroke="none"
+              />
+              <path d="M6.5 9 12 10 17.5 9M12 10v3l-3 5m3-5 3 5" />
+            </svg>
+          </button>
+        </div>
       </div>
     </header>
     <div id="network" role="status"></div>
+    <div class="wrap" id="guideLibrasStatus" role="status"></div>
     <main tabindex="-1" class="wrap" id="main">
       <p>Carregando o guia de Cabrobó…</p>
       <noscript>Ative o JavaScript para usar o guia.</noscript>
     </main>
+    <dialog id="accessChoice" aria-labelledby="choiceTitle" aria-describedby="choiceText">
+      <h2 id="choiceTitle">Ativar o modo de acessibilidade?</h2>
+      <p id="choiceText">Mostre as opções de legendas, audiodescrição e Libras nos atrativos. Você pode mudar sua escolha a qualquer momento no botão Acessibilidade.</p>
+      <button id="skipAccess" type="button" autofocus>Continuar sem ativar</button>
+      <button id="enableAccess" type="button">Ativar acessibilidade</button>
+    </dialog>
+    <dialog id="accessPanel" aria-labelledby="accessTitle">
+      <div class="line">
+        <h2 id="accessTitle">Acessibilidade</h2>
+        <button aria-label="Fechar acessibilidade">×</button>
+      </div>
+      <button type="button" id="disableAccess">Desativar acessibilidade</button>
+      <button data-preference="captions">Legendas das histórias</button>
+      <button data-preference="largeText">Ampliar textos de leitura</button>
+      <p>
+        Para ouvir a descrição de uma foto, abra o atrativo em
+        <strong>Conhecer</strong> e selecione <strong>Audiodescrição</strong>. A
+        voz é sintetizada pelo dispositivo.
+      </p>
+      <button class="librasLink" type="button">Ler em Libras</button>
+      <p>
+        Em Conhecer, toque em Libras para acompanhar a narração com o avatar. O
+        botão central pausa e retoma os dois. A tradução é automática. Na primeira vez, a Lia precisa baixar cerca de 55 MB.
+      </p>
+    </dialog>
     <div role="status" id="toast"></div>
     <footer class="wrap">
       <span>iGuide · Cabrobó, Pernambuco</span

@@ -16,7 +16,7 @@ before(async () => {
     env: { ...process.env, PORT: "18789", CATALOG_API: "" },
     stdio: "inherit",
   });
-  for (let n = 0; n < 50; n++) {
+  for (let n = 0; n < 150; n++) {
     try {
       if ((await fetch(origin + "/healthz")).ok) return;
     } catch {}
@@ -92,4 +92,57 @@ test("todas as narrações aceitam reprodução por trecho", async () => {
       416,
     );
   }
+});
+
+test("Cada foto tem descrição e cada gravação tem a transcrição completa em ordem", async () => {
+  const { descriptions } = await import("../dist/descriptions.js");
+  const { cues } = await import("../dist/cues.js");
+  const points = data.filter((p) => p.latitude != null);
+  const ids = points.map((p) => p.id).sort();
+  assert.deepEqual(Object.keys(descriptions).sort(), ids);
+  assert.deepEqual(Object.keys(cues).sort(), ids);
+  for (const p of points) {
+    assert.ok(descriptions[p.id].trim().length > 0);
+    const track = cues[p.id];
+    assert.equal(track.map(([, line]) => line).join(" "), p.transcript, p.id);
+    let last = -1;
+    for (const [start, line, gloss] of track) {
+      assert.ok(gloss?.trim(), p.id + " sem glosas em " + start);
+      assert.ok(
+        Number.isFinite(start) && start >= 0 && start > last && line.trim(),
+        p.id,
+      );
+      last = start;
+    }
+  }
+});
+
+test("A tela dos atrativos permite o VLibras e limita o CDN ao projeto oficial", async () => {
+  const home = await fetch(origin);
+  const reader = await fetch(origin + "/libras.html");
+  assert.equal(reader.status, 200);
+  const csp = home.headers.get("content-security-policy");
+  assert.match(
+    csp,
+    /script-src 'self' https:\/\/vlibras.gov.br https:\/\/cdn.jsdelivr.net\/gh\/spbgovbr-vlibras\//,
+  );
+  assert.doesNotMatch(csp, /unsafe-eval/);
+  assert.equal((await fetch(origin + "/vlibras.js")).status, 200);
+  assert.match(
+    reader.headers.get("content-security-policy"),
+    /https:\/\/vlibras.gov.br/,
+  );
+  assert.match(reader.headers.get("permissions-policy"), /geolocation=\(\)/);
+});
+
+test("Lia local com 428 sinais, 10 resumos e carregamento sob demanda",async()=>{
+  const data=JSON.parse(readFileSync(new URL("../dist/lia.json",import.meta.url)));
+  assert.equal(Object.keys(data.signs).length,428);
+  assert.equal(Object.keys(data.summaries).length,10);
+  assert.ok(data.assets["playerweb.data.unityweb"]);
+  assert.ok(data.durations["CABROBÓ"]>0);
+  const response=await fetch(origin+"/lia.html");
+  assert.equal(response.status,200);
+  assert.match(response.headers.get("content-security-policy"),/frame-ancestors 'self'/);
+  assert.doesNotMatch((await (await fetch(origin+"/sw.js")).text()).split(";")[0],/lia\.json/);
 });

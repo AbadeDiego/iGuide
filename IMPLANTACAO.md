@@ -1,6 +1,6 @@
 # iGuide Web · Cabrobó
 
-A interface de produção fica em `web/`. O build reutiliza o inventário, as funções de distância, os mapas, as fontes e os 13 áudios de `Front_End`. O aplicativo Expo continua independente. A branch preparada é `feat/web-cabrobo`. Use a raiz do repositório e a opção Docker Compose para implantar a pilha completa. O Dockerfile isolado serve para uma instalação com catálogo estático.
+A interface de produção fica em `web/`. O build reutiliza o inventário, as funções de distância, os mapas, as fontes e os 13 áudios de `Front_End`. O aplicativo Expo continua independente. A branch preparada é `main`. Use a raiz do repositório e a opção Docker Compose para implantar a pilha completa. O Dockerfile isolado serve para uma instalação com catálogo estático.
 
 A versão web abre em Explorar. As narrações são públicas. O GPS registra descobertas apenas com a página visível, após o visitante ativar o guia. Progresso e favoritos ficam no armazenamento do navegador, sem sincronização entre aparelhos. Não há favoritos pré-carregados. A base local do mapa funciona offline após a primeira carga. As camadas detalhadas usam OpenStreetMap e exigem internet. Em Guia, o visitante pode baixar as narrações.
 
@@ -64,3 +64,6 @@ node check-stack.mjs
 ```
 
 O campo `audioSeconds` informa a duração arredondada e `photoCredit` registra a origem da imagem. A quinta migração adiciona esses campos opcionais sem recriar a tabela. Os 10 registros complementares ficam sem narração. Os arquivos estáticos são publicados junto da web. Revise duração, texto, crédito e forma de onda ao trocar mídias.
+
+## Lia e acessibilidade
+O build monta o pacote local da Lia com os arquivos numerados de web/lia. Preserve todos os arquivos e use a raiz do projeto como contexto Docker. A primeira abertura de Libras baixa cerca de 55 MB. Garanta HTTPS, WebGL e WebAssembly. Evite políticas adicionais no proxy que bloqueiem a moldura interna /lia.html. Confira /healthz, /api/v1/health e o player em um celular. A validação linguística por pessoas fluentes em Libras deve anteceder a divulgação pública.

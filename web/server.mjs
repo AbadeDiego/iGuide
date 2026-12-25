@@ -36,17 +36,34 @@ for (const f of readdirSync(root, { recursive: true, withFileTypes: true })) {
 }
 files.set("/", files.get("/index.html"));
 const api = process.env.CATALOG_API?.replace(/\/+$/, "");
+// Os scripts e recursos oficiais podem redirecionar para o repositório do VLibras no jsDelivr.
+const vlibras =
+  "https://vlibras.gov.br https://cdn.jsdelivr.net/gh/spbgovbr-vlibras/";
+const resources = vlibras + " https://*.vlibras.gov.br";
+const policy = [
+  "default-src 'self'",
+  "script-src 'self' " + vlibras,
+  "style-src 'self' 'unsafe-inline' " + vlibras,
+  "font-src 'self' " + vlibras,
+  "connect-src 'self' " + resources,
+  "frame-src 'self' " + resources,
+  "img-src 'self' data: blob: https://tile.openstreetmap.org " + resources,
+  "object-src 'none'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'none'",
+].join("; ");
 const server = http.createServer(async (req, res) => {
   const route = req.url.split("?")[0];
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader(
-    "Content-Security-Policy",
-    "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
-  );
+  res.setHeader("Content-Security-Policy", route === "/lia.html" ?
+    "default-src 'none'; script-src 'self' blob: 'unsafe-eval'; connect-src 'self' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data: blob:; frame-ancestors 'self'; base-uri 'none'" : policy);
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader(
     "Permissions-Policy",
-    "geolocation=(self), microphone=(), camera=()",
+    route === "/libras.html" || route === "/lia.html"
+      ? "geolocation=(), microphone=(), camera=()"
+      : "geolocation=(self), microphone=(), camera=()",
   );
   res.setHeader("Cache-Control", "no-cache");
   const send = (status, body = "") => {

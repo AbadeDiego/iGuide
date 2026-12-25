@@ -3,13 +3,31 @@ import os
 from playwright.sync_api import sync_playwright, expect
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
+    browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader'])
     context = browser.new_context(geolocation={'latitude':-8.52061,'longitude':-39.30717,'accuracy':5},permissions=['geolocation'])
     page = context.new_page()
+    def wait_until(expression, attempts=100):
+        for _ in range(attempts):
+            if page.evaluate(expression):
+                return
+            page.wait_for_timeout(40)
+        raise AssertionError(expression)
     errors = []
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_default_timeout(6000)
     page.goto(os.getenv('TEST_URL','http://127.0.0.1:8080'))
+    expect(page.locator('#accessChoice')).to_be_visible()
+    page.click('#skipAccess')
+    page.evaluate("location.hash='local/matriz'")
+    expect(page.locator('#listenNow')).to_be_visible()
+    expect(page.locator('.accessControls')).to_be_hidden()
+    page.click('#access')
+    page.click('#enableAccess')
+    expect(page.locator('.accessControls')).to_be_visible()
+    page.click('#access')
+    page.click('#disableAccess')
+    expect(page.locator('.accessControls')).to_be_hidden()
+    page.evaluate("location.hash='explorar'")
     expect(page.locator('article.card')).to_have_count(23)
     page.evaluate("navigator.serviceWorker.ready.then(()=>true)")
     for width in [320,390,768,1440]:
@@ -34,8 +52,8 @@ with sync_playwright() as pw:
     page.click('#listenNow')
     page.click('[data-jump="10"]')
     assert page.evaluate('document.querySelector("audio").currentTime>=10')
-    page.click('summary')
-    expect(page.locator('details p')).to_be_visible()
+    page.locator('summary').first.click()
+    expect(page.locator('details p').first).to_be_visible()
     page.click('nav a[href="#guia"]')
     expect(page.locator('.dial')).to_have_attribute('aria-valuenow','0')
     page.click('#toggle')
@@ -45,6 +63,7 @@ with sync_playwright() as pw:
     expect(page.locator('#storage')).to_contain_text('13 áudios',timeout=20000)
     context.set_offline(True)
     page.reload()
+    page.click("#enableAccess")
     expect(page.locator('.dial')).to_have_attribute('aria-valuenow','1')
     page.click('nav a[href="#salvos"]')
     page.click('.imageLink')
@@ -57,6 +76,79 @@ with sync_playwright() as pw:
     context.clear_permissions()
     page.click('#toggle')
     expect(page.locator('#gpsmsg')).to_contain_text('bloqueada')
+    # Preferências, legendas nos três players e navegação por teclado.
+    page.click('nav a[href="#explorar"]')
+    page.click('.listen')
+    expect(page.locator('.gallery .subtitles')).to_be_visible()
+    page.locator('#access').focus()
+    page.keyboard.press('Enter')
+    expect(page.locator('#accessPanel')).to_be_visible()
+    page.click('#accessPanel [data-preference=captions]')
+    expect(page.locator('.gallery .subtitles')).to_be_hidden()
+    page.click('[data-preference=largeText]')
+    page.keyboard.press('Escape')
+    expect(page.locator('#access')).to_be_focused()
+    page.click('nav a[href="#salvos"]')
+    page.click('.single')
+    page.click('#access')
+    page.click('#accessPanel [data-preference=captions]')
+    page.keyboard.press('Escape')
+    expect(page.locator('.favorites .subtitles')).to_be_visible()
+    page.evaluate("location.hash='local/matriz'")
+    page.reload()
+    page.click("#enableAccess")
+    expect(page.locator('html')).to_have_class('accessOn largeText')
+    page.click('#listenNow')
+    expect(page.locator('.deck .subtitles')).to_contain_text('Imagine Cabrobó')
+    page.click('[data-jump="10"]')
+    expect(page.locator('.deck .subtitles')).not_to_contain_text('Imagine Cabrobó')
+    page.click('.deck [data-preference=captions]')
+    expect(page.locator('.deck .subtitles')).to_be_hidden()
+    page.click('.deck [data-preference=captions]')
+    # Simula a voz do dispositivo e, depois, um navegador sem síntese.
+    page.evaluate("""() => {
+      Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{
+        speak: u => window.spoken = [u.lang,u.text],
+        cancel: () => window.stopped = true
+      }})
+      window.SpeechSynthesisUtterance = class {constructor(t){this.text=t}}
+    }""")
+    page.click('#describe')
+    assert page.evaluate("document.querySelector('audio').paused")
+    assert page.evaluate('window.spoken') == ['pt-BR',page.locator('#photoText').text_content()]
+    page.click('#listenNow')
+    expect(page.locator('#describe')).to_have_text('Audiodescrição')
+    assert page.evaluate('window.stopped')
+    page.evaluate("Object.defineProperty(window,'speechSynthesis',{value:null})")
+    page.click('#describe')
+    expect(page.locator('#photoText')).to_be_visible()
+    page.set_viewport_size({'width':320,'height':740})
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    # O catálogo em texto continua acessível mesmo sem o tradutor.
+    context.set_offline(True)
+    address = page.url
+    page.click('main .librasLink')
+    expect(page.locator('#librasStatus')).to_contain_text('indisponível')
+    expect(page.locator('#transcript p').first).to_be_visible()
+    assert len(context.pages) == 1 and page.url == address
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    context.set_offline(False)
+
+    # Executa o modelo real e verifica controles, pausa e retomada.
+    page.click('main .librasLink')
+    expect(page.locator('#signDock iframe')).to_be_visible()
+    wait_until("document.querySelector('#signDock iframe')?.contentWindow.vlibras?.countGloss.count > 0",attempts=2400)
+    expect(page.locator('.localTools select').first).to_have_value('hosana')
+    page.click('#fullSigns')
+    expect(page.locator('.deck')).to_have_class(__import__('re').compile('cinema'))
+    page.locator('#listenNow').evaluate('b=>b.click()')
+    wait_until('document.querySelector("audio").paused')
+    page.locator('#listenNow').evaluate('b=>b.click()')
+    wait_until('!document.querySelector("audio").paused')
+    page.keyboard.press('Escape')
+    expect(page.locator('main .librasLink')).to_be_visible()
+    page.click('main .librasLink')
+    expect(page.locator('#signDock')).to_be_hidden()
+    assert len(context.pages)==1 and page.url==address
     assert not errors,errors
-    print('OK: telas, fotos, salvos, mapa, áudio, GPS, modo offline e permissão negada')
     browser.close()

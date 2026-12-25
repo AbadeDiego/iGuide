@@ -1,3 +1,5 @@
+import { linked } from "./sync.js";
+import { captionPlayer, clearAccess, describePhoto } from "./accessibility.js";
 import { catalog, get, put } from "./catalog.js";
 import {
   distance,
@@ -203,7 +205,12 @@ function gallery() {
       ? '<svg width="19" height="19" viewBox="0 0 20 20" fill="currentColor"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>'
       : icon("guia");
   }
-  audio.onended = () => setAudioButton(false);
+  captionPlayer(
+    audio,
+    () => entries[currentPhoto].place,
+    box.querySelector(".subtitles"),
+  );
+  audio.onpause = audio.onended = () => setAudioButton(false);
   listen.onclick = () => {
     rotation = false;
     schedule();
@@ -409,6 +416,7 @@ function explore() {
  <span aria-hidden="true"><span class="current"></span><span class="between">/</span><span class="total"></span></span>
  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="currentColor"><path class="playGlyph" d="M5 2.9a1 1 0 0 1 1.5-.85l11 7a1.1 1.1 0 0 1 0 1.9l-11 7A1 1 0 0 1 5 17.1Z"/><path class="pauseGlyph" d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>
  </button>
+ <div class="subtitles" hidden></div>
  <div class="caption" aria-atomic="true">
  <div class="kind"></div>
  <h2></h2>
@@ -875,10 +883,296 @@ const switchIcon = (playing) =>
 function jump(dir) {
   return `<button data-jump="${dir * 10}" aria-label="${dir < 0 ? "Voltar" : "Avançar"} 10 segundos"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path transform="translate(16 0) scale(${dir} 1)" d="M-2 5a12 12 0 1 0 8 1.6M-5 2l4 3-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="16" y="21" text-anchor="middle" font-size="11" font-weight="650" fill="currentColor">10</text></svg></button>`;
 }
+// Manter o mesmo iframe é essencial para preservar o avatar em execução.
+function signScreen(deck) {
+  const button = deck.querySelector("#fullSigns");
+  const adjust = deck.querySelector("#captionStyle");
+  const tools = deck.querySelector("#captionTools");
+  const pages = deck.querySelector("#captionPages");
+  const colors = tools.querySelector("#captionColors");
+  const ink = tools.querySelector("#customInk");
+  const fade = tools.querySelector("#backFade");
+  const percent = tools.querySelector("#fadeValue");
+  function selectPage(name) {
+    colors.hidden = name !== "colors";
+    for (const tab of pages.querySelectorAll("button"))
+      tab.setAttribute("aria-pressed", String(tab.dataset.page === name));
+  }
+  pages.onclick = (event) => {
+    if (event.target.dataset.page) selectPage(event.target.dataset.page);
+  };
+  const styleKey = "iguide.libras.captionStyle";
+  const saved = get(styleKey, {});
+  const style = {
+    size: ["large", "extra"].includes(saved.size) ? saved.size : "normal",
+    tone: ["high", "light"].includes(saved.tone) ? saved.tone : "default",
+    position: saved.position === "top" ? "top" : "bottom",
+  };
+  function preset() {
+    style.ink = style.tone === "light" ? "#000000" : "#ffffff";
+    style.fade = style.tone === "default" ? 100 : 0;
+  }
+  preset();
+  if (typeof saved.ink === "string" && /^#[0-9a-f]{6}$/.test(saved.ink))
+    style.ink = saved.ink;
+  if (Number.isInteger(saved.fade) && saved.fade >= 0 && saved.fade <= 100)
+    style.fade = saved.fade;
+
+  // Contorno contrastante quando a cor escolhida se aproxima do fundo.
+  function luminance(rgb) {
+    return rgb.reduce((sum, channel, i) => {
+      const n = channel / 255;
+      const linear = n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+      return sum + linear * [0.2126, 0.7152, 0.0722][i];
+    }, 0);
+  }
+  function applyStyle() {
+    const light = style.tone === "light";
+    const alpha = (100 - style.fade) / 100;
+    const bg = light ? 255 : 0;
+    const fg = luminance(style.ink.slice(1).match(/../g).map(n => parseInt(n, 16)));
+    const ratio = Math.min(...[[38, 49, 66], [16, 19, 24]].map(rgb => {
+      const fill = luminance(rgb.map(n => bg * alpha + n * (1 - alpha)));
+      return (Math.max(fg, fill) + 0.05) / (Math.min(fg, fill) + 0.05);
+    }));
+    deck.style.setProperty("--caption-ink", style.ink);
+    deck.style.setProperty("--caption-fill", `rgba(${bg},${bg},${bg},${alpha})`);
+    deck.style.setProperty("--caption-edge", fg > 0.18 ? "#000" : "#fff");
+    deck.classList.toggle("outlineCaption", ratio < 4.5);
+    ink.value = style.ink;
+    fade.value = style.fade;
+    percent.value = style.fade + "%";
+    fade.setAttribute("aria-valuetext", style.fade + "% transparente");
+    ink.parentElement.classList.toggle("customSelected",
+      !tools.querySelector('[data-ink="' + style.ink + '"]'));
+    deck.dataset.captionSize = style.size;
+    deck.dataset.captionTone = style.tone;
+    deck.dataset.captionPosition = style.position;
+    for (const option of tools.querySelectorAll("button")) {
+      const selected =
+        option.dataset.size === style.size ||
+        option.dataset.tone === style.tone ||
+        option.dataset.position === style.position ||
+        option.dataset.ink === style.ink;
+      if (option.dataset.ink) option.style.setProperty("--ink-sample", option.dataset.ink);
+      option.setAttribute("aria-pressed", String(selected));
+    }
+  }
+  applyStyle();
+  ink.oninput = () => {
+    style.ink = ink.value;
+    applyStyle();
+    put(styleKey, style);
+  };
+  fade.oninput = () => {
+    style.fade = fade.valueAsNumber;
+    applyStyle();
+    put(styleKey, style);
+  };
+  tools.onclick = (event) => {
+    const choice = event.target.closest("button");
+    if (!choice) return;
+    if (choice.dataset.size) style.size = choice.dataset.size;
+    if (choice.dataset.tone) {
+      style.tone = choice.dataset.tone;
+      preset();
+    }
+    if (choice.dataset.ink) style.ink = choice.dataset.ink;
+    if (choice.dataset.position) style.position = choice.dataset.position;
+    applyStyle();
+    put(styleKey, style);
+  };
+  function showTools(open) {
+    if (open) selectPage("style");
+    tools.hidden = !open;
+    adjust.setAttribute("aria-expanded", String(open));
+    adjust.textContent = open ? "OK" : "Aa";
+    adjust.setAttribute("aria-label", open
+      ? "Concluir ajustes das legendas"
+      : "Ajustar estilo e cores das legendas");
+    reveal();
+  }
+  adjust.onclick = () => showTools(tools.hidden);
+  const events = new AbortController();
+  const options = { signal: events.signal };
+  const outside = [];
+  let active = false;
+  const audio = deck.querySelector("audio");
+  let timer,
+    keyboard = false,
+    holding = false,
+    started = false;
+  function quiet(value) {
+    deck.classList.toggle("quiet", value);
+    const doc = deck.querySelector("#signDock iframe")?.contentDocument;
+    doc
+      ?.getElementById("vlibras-app-root")
+      ?.toggleAttribute("data-quiet", value);
+  }
+  function reveal() {
+    clearTimeout(timer);
+    quiet(false);
+    if (!active || !tools.hidden || keyboard || holding || !started || !linked(audio)?.playing)
+      return;
+    timer = setTimeout(() => quiet(true), 3200);
+  }
+  audio.addEventListener(
+    "playing",
+    () => {
+      if (!linked(audio) || started) return;
+      started = true;
+      reveal();
+    },
+    options,
+  );
+  audio.addEventListener(
+    "guidechange",
+    () => {
+      if (!linked(audio)?.playing) {
+        clearTimeout(timer);
+        timer = undefined;
+        quiet(false);
+        if (!linked(audio)) started = false;
+      } else if (active && !timer) reveal();
+    },
+    options,
+  );
+  function key(e) {
+    if (!active) return;
+    if (e.key === "Escape" && !tools.hidden) {
+      e.preventDefault();
+      showTools(false);
+      adjust.focus({ preventScroll: true });
+      return;
+    }
+    if (e.key === "Escape") return leave();
+    keyboard = true;
+    reveal();
+  }
+  // Um toque sobre a legenda pode reposicionar o botão de pausa sob o dedo.
+  let revealOnly = false;
+  function listen(surface, signal) {
+    const capture = { capture: true, signal };
+    surface.addEventListener("keydown", key, capture);
+    surface.addEventListener(
+      "pointerdown",
+      () => {
+        if (!active) return;
+        keyboard = false;
+        revealOnly = deck.classList.contains("quiet");
+        holding = true;
+        reveal();
+      },
+      capture,
+    );
+    const release = (event) => {
+      if (!active) return;
+      if (event.type === "click" && revealOnly && event.detail) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        revealOnly = false;
+      }
+      holding = false;
+      reveal();
+    };
+    for (const type of ["pointerup", "pointercancel", "click"])
+      surface.addEventListener(type, release, capture);
+    surface.addEventListener(
+      "pointermove",
+      (e) => {
+        if (
+          active &&
+          e.pointerType === "mouse" &&
+          (e.movementX || e.movementY)
+        ) {
+          keyboard = false;
+          holding = !!e.buttons;
+          reveal();
+        }
+      },
+      capture,
+    );
+  }
+  listen(document, events.signal);
+  deck.addEventListener(
+    "guideframe",
+    (e) => listen(e.detail.doc, e.detail.signal),
+    options,
+  );
+  function leave() {
+    if (!active) return;
+    active = false;
+    holding = false;
+    showTools(false);
+    if (document.fullscreenElement === deck)
+      document.exitFullscreen().catch(() => {});
+    deck.classList.remove("cinema");
+    document.documentElement.classList.remove("watching");
+    outside.splice(0).forEach((node) => (node.inert = false));
+    button.innerHTML = icon("full") + " Tela cheia";
+    button.setAttribute("aria-label", "Tela cheia com Libras");
+    const target = button.closest("[hidden]")
+      ? deck.querySelector(".librasLink")
+      : button;
+    target.focus({ preventScroll: true });
+    requestAnimationFrame(() => {
+      if (active || !button.isConnected || button.closest("[hidden]")) return;
+      const avatar = deck.querySelector("#signDock").getBoundingClientRect();
+      const controls = deck.querySelector(".transport").getBoundingClientRect();
+      if (avatar.top >= innerHeight || controls.bottom < 0)
+        button.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+  }
+  button.onclick = (event) => {
+    if (active) return leave();
+    keyboard = event.detail === 0;
+    active = true;
+    deck.classList.add("cinema");
+    reveal();
+    document.documentElement.classList.add("watching");
+    button.innerHTML = icon("close") + " Sair";
+    button.setAttribute("aria-label", "Sair da tela cheia");
+    for (let node = deck; node !== document.body; node = node.parentElement) {
+      for (const sibling of node.parentElement.children) {
+        if (
+          sibling !== node &&
+          sibling instanceof HTMLElement &&
+          !sibling.inert
+        ) {
+          sibling.inert = true;
+          outside.push(sibling);
+        }
+      }
+    }
+    button.focus({ preventScroll: true });
+    // Em navegadores sem a API, o cartão já ocupa a área visível.
+    if (document.fullscreenEnabled && deck.requestFullscreen)
+      deck.requestFullscreen().catch(() => {});
+  };
+  document.addEventListener(
+    "fullscreenchange",
+    () => {
+      if (document.fullscreenElement !== deck) leave();
+      else if (!active) document.exitFullscreen().catch(() => {});
+    },
+    options,
+  );
+  return {
+    leave,
+    dispose() {
+      leave();
+      events.abort();
+    },
+  };
+}
+
 function story(p) {
   const back = `<a class="return" href="#${previous}" aria-label="Voltar para ${tabs[previous]}">${icon("back")}</a>`;
+  const libras = `<button class="librasLink" type="button" aria-controls="signDock" aria-expanded="false" aria-label="Libras, traduzir ${p.transcript ? "história completa" : "resumo"} nesta tela">Libras</button>`;
+  const librasStatus =
+    '<div id="signDock" hidden></div><div id="librasStatus" role="status"></div>';
   if (p.latitude == null) {
-    main.innerHTML = `<section class="story"><div class="line">${back}${bookmark(p)}</div><small>${escape(p.category)}</small><h1>${escape(p.name)}</h1><p>${escape(p.summary)}</p><p>Ficha do inventário municipal sem coordenadas individuais ou narração.</p></section>`;
+    main.innerHTML = `<section class="story"><div class="line">${back}${bookmark(p)}</div><small>${escape(p.category)}</small><h1>${escape(p.name)}</h1><p>${escape(p.summary)}</p><p>Ficha do inventário municipal sem coordenadas individuais ou narração.</p>${libras}${librasStatus}</section>`;
     return;
   }
   const credit =
@@ -903,8 +1197,58 @@ function story(p) {
  <div class="wave" aria-hidden="false"><div class="bars" aria-hidden="true">${peaks[p.id].map((h) => `<i style="height:${h}%"></i>`).join("")}</div><input type="range" min="0" max="1" value="0" step="0.1" aria-label="Posição da narração" disabled></div>
  <div class="clock"><span id="elapsed">0:00</span><span id="duration">–:––</span></div>
  <div class="transport">${jump(-1)}<button id="listenNow" aria-label="Ouvir história">${switchIcon(false)}</button>${jump(1)}</div>
+ <div class="linkInfo" hidden><span>Áudio + Libras</span><span id="segment"></span>
+ <div id="captionPages" role="group" aria-label="Ajustes das legendas">
+   <button type="button" data-page="style" aria-pressed="true">Estilo</button>
+   <button type="button" data-page="colors" aria-pressed="false">Cores</button>
+ </div>
+ <button type="button" id="captionStyle" aria-label="Ajustar estilo e cores das legendas" aria-controls="captionTools" aria-expanded="false">Aa</button><button type="button" id="fullSigns" aria-label="Tela cheia com Libras">${icon("full")} Tela cheia</button></div>
+ <div class="subtitles" hidden></div>
+ <div id="captionTools" hidden>
+   <div role="group" aria-label="Tamanho da legenda">
+     <span>Tamanho</span>
+     <button data-size="normal" aria-label="Tamanho padrão">A</button>
+     <button data-size="large" aria-label="Grande">A</button>
+     <button data-size="extra" aria-label="Extra grande">A</button>
+   </div>
+   <div role="group" aria-label="Contraste da legenda">
+     <span>Contraste</span>
+     <button data-tone="default">Padrão</button>
+     <button data-tone="high" aria-label="Alto contraste, branco sobre preto">Alto</button>
+     <button data-tone="light" aria-label="Fundo claro, preto sobre branco">Claro</button>
+   </div>
+   <div role="group" class="captionPosition" aria-label="Posição da legenda">
+     <span>Posição</span>
+     <button type="button" data-position="top">Superior</button>
+     <button type="button" data-position="bottom">Inferior</button>
+   </div>
+   <div id="captionColors" hidden>
+     <div id="inkLabel">Cor do texto</div>
+     <div class="inkChoices" role="group" aria-labelledby="inkLabel">
+       <button type="button" data-ink="#ffffff" aria-label="Branco"></button>
+       <button type="button" data-ink="#ffda52" aria-label="Amarelo"></button>
+       <button type="button" data-ink="#77dcff" aria-label="Azul claro"></button>
+       <button type="button" data-ink="#82efba" aria-label="Verde menta"></button>
+       <button type="button" data-ink="#000000" aria-label="Preto"></button>
+       <label class="pickInk" title="Cor personalizada"><input type="color" id="customInk" aria-label="Cor personalizada do texto"></label>
+     </div>
+     <label for="backFade">Transparência do fundo <output id="fadeValue" for="backFade"></output></label>
+     <input id="backFade" type="range" min="0" max="100" step="1">
+   </div>
+ </div>
+ <div class="accessControls">
+ <button data-preference="captions"><b aria-hidden="true">CC</b> Legendas</button>
+ <button id="describe">Audiodescrição</button>
+ ${libras}
+ </div>
+ ${librasStatus}
+ <div id="voiceStatus" role="status"></div>
  <p id="audioError" role="status"></p>
- <details><summary>${icon("book")} Transcrição ${icon("down")}</summary><p>${escape(p.transcript)}</p></details>
+ <details id="transcript"><summary>${icon("book")} Transcrição ${icon("down")}</summary>${p.transcript
+   .split(/(?<=[.?!])\s+/)
+   .map((sentence) => `<p>${escape(sentence)}</p>`)
+   .join("")}</details>
+ <details><summary>${icon("full")} Descrição da imagem ${icon("down")}</summary><p id="photoText"></p></details>
  </section>
  <section class="readMore"><h2>Sobre o lugar</h2><p>${escape(p.summary)}</p><h2>Você sabia?</h2><p>${escape(p.curiosity)}</p>
  <div class="visitLinks"><a href="#mapa">${icon("mapa")} Abrir mapa</a>${guideControl()}</div>
@@ -920,6 +1264,9 @@ function story(p) {
     play = $("#listenNow"),
     seek = $(".wave input"),
     rate = $(".speed");
+  captionPlayer(player, () => p, $(".deck .subtitles"));
+  describePhoto(player, p);
+  const screenMode = signScreen($(".deck"));
   const bars = [...document.querySelectorAll(".bars i")];
   const rates = [1, 1.25, 1.5, 1.75, 2, 0.75];
   const fmt = (n) =>
@@ -939,10 +1286,34 @@ function story(p) {
     );
   }
   function sync() {
-    play.innerHTML = switchIcon(!player.paused);
+    const link = linked(player);
+    const playing = link ? link.playing : !player.paused;
+    const info = $(".deck .linkInfo");
+    info.hidden = !link;
+    if (!link) screenMode.leave();
+    if (link) {
+      $("#segment").textContent =
+        link.message ||
+        (link.ended
+          ? "Concluído"
+          : (link.playing ? "" : "Pausado · ") +
+            "Trecho " +
+            (link.index + 1) +
+            " de " +
+            link.total);
+    }
+    play.innerHTML = switchIcon(playing);
     play.setAttribute(
       "aria-label",
-      player.paused ? "Ouvir história" : "Pausar história",
+      link
+        ? playing
+          ? "Pausar áudio e Libras"
+          : link.ended
+            ? "Repetir áudio e Libras"
+            : "Retomar áudio e Libras"
+        : player.paused
+          ? "Ouvir história"
+          : "Pausar história",
     );
     refreshTime();
   }
@@ -955,9 +1326,12 @@ function story(p) {
     player.ontimeupdate =
     player.ondurationchange =
       refreshTime;
+  player.addEventListener("guidechange", sync);
   player.onplay = player.onpause = player.onended = sync;
   player.onerror = fail;
   play.onclick = () => {
+    const link = linked(player);
+    if (link) return link.playing ? link.pause() : link.resume();
     if (!player.paused) player.pause();
     else {
       $("#audioError").textContent = "";
@@ -965,33 +1339,43 @@ function story(p) {
     }
   };
   rate.onclick = () => {
-    player.playbackRate =
-      rates[(rates.indexOf(player.playbackRate) + 1) % rates.length];
-    rate.textContent = String(player.playbackRate).replace(".", ",") + "×";
+    const link=linked(player);
+    const next=rates[(rates.indexOf(link?.nominalRate ?? player.playbackRate)+1)%rates.length];
+    if(link)link.changeRate(next);else player.playbackRate=next;
+    rate.textContent = String(next).replace(".", ",") + "×";
     rate.setAttribute(
       "aria-label",
       "Velocidade de reprodução " + rate.textContent,
     );
   };
+  function move(time) {
+    const link = linked(player);
+    if (link) link.seek(time);
+    else player.currentTime = time;
+  }
   seek.oninput = () => {
-    player.currentTime = Number(seek.value);
+    move(Number(seek.value));
     refreshTime();
   };
   document.querySelectorAll("[data-jump]").forEach(
     (b) =>
       (b.onclick = () => {
         if (!seek.disabled)
-          player.currentTime = Math.max(
-            0,
-            Math.min(
-              player.duration,
-              player.currentTime + Number(b.dataset.jump),
+          move(
+            Math.max(
+              0,
+              Math.min(
+                player.duration,
+                player.currentTime + Number(b.dataset.jump),
+              ),
             ),
           );
         refreshTime();
       }),
   );
   closeNarration = () => {
+    screenMode.dispose();
+    player.removeEventListener("guidechange", sync);
     player.onplay =
       player.onpause =
       player.onended =
@@ -1010,7 +1394,7 @@ function story(p) {
 function about() {
   main.innerHTML = `<section class="story"><h1>Sobre o iGuide</h1><p>Guia de Cabrobó, Pernambuco, com base no inventário turístico municipal da SEPLAC. Os mapas usam dados do <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. As imagens foram aprimoradas com IA a partir de fotos do inventário turístico. Alguns detalhes podem diferir do local real. As imagens da Ponte da Ilha de Assunção e do Arquipélago Fluvial são reconstruções ilustrativas por IA com base em fotos da Pulsar. Uso público pendente de autorização. Narração sintética de demonstração com Piper, voz pt_BR Faber.</p>
  <p>As posições da Matriz e da Ponte são estimadas. Respeite os acessos autorizados e as orientações das comunidades. Use o guia apenas em local seguro.</p>
- <h2>Privacidade</h2><p>O guia usa sua localização enquanto a página está visível e o guia está ativo. As coordenadas do visitante não são enviadas à API. O navegador guarda os identificadores dos locais salvos e descobertos, o catálogo e os arquivos offline. A hospedagem pode registrar dados técnicos de acesso, como IP e caminhos solicitados.</p>
+ <h2>Privacidade</h2><p>O guia usa sua localização enquanto a página está visível e o guia está ativo. As coordenadas do visitante não são enviadas à API. O navegador guarda os identificadores dos locais salvos e descobertos, as preferências de leitura, o catálogo e os arquivos offline. A audiodescrição usa a síntese de voz do dispositivo, que pode depender de serviços online. Se ativar o VLibras, o navegador carrega o tradutor externo e usa a tradução automática preparada para o áudio. Para as fichas sem áudio, envia o resumo ao serviço. Outras seleções de texto também são enviadas para tradução. A hospedagem pode registrar dados técnicos de acesso, como IP e caminhos solicitados.</p>
  <p>Para remover os áudios, acesse Guia. Para apagar todo o conteúdo local e revogar permissões, use as configurações do site no navegador.</p><button id="erase" class="secondary">Apagar salvos e descobertas</button></section>`;
 }
 const lengths = {
@@ -1044,6 +1428,7 @@ function favorites() {
   const total = tracks.reduce((sum, p) => sum + lengths[p.id], 0);
   const subtitle = rows.length === 1 ? "1 lugar" : rows.length + " lugares";
   main.innerHTML = `<section class="favorites">
+ <div class="subtitles" hidden></div>
  <div class="favHead"><div><h1>Salvos</h1><p>${subtitle}${tracks.length ? " · " + stamp(total) + " de áudio" : ""}</p></div>
  ${tracks.length > 1 ? `<button class="allAudio">${switchIcon(false)} Ouvir todos</button>` : ""}</div>
  ${!rows.length ? `<div class="noFav"><div class="stack">${["matriz", "arquipelago", "espaco-gaviao"].map((id) => '<img alt="" src="' + photos[id] + '">').join("")}</div><h2>Guarde seus lugares favoritos</h2><p>Toque no marcador de um atrativo para rever as fotos e ouvir as histórias aqui.</p><a class="openPlace" href="#explorar">Explorar Cabrobó ${icon("arrow")}</a></div>` : ""}
@@ -1070,6 +1455,7 @@ function favorites() {
     items = [...document.querySelectorAll(".favCard")];
   let index = -1,
     queue = false;
+  captionPlayer(player, () => tracks[index], $(".favorites .subtitles"));
   function update() {
     items.forEach((el, i) => {
       const active = index === i && !player.paused,
@@ -1179,6 +1565,7 @@ function favorites() {
   };
 }
 function render() {
+  clearAccess(detail);
   releaseFavorites?.();
   main.onkeydown = null;
   closeNarration?.();

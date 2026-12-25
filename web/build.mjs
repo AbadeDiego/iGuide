@@ -19,6 +19,9 @@ if (
   throw Error("Inventário incompleto");
 rmSync("dist", { recursive: true, force: true });
 copy("src", "dist", { recursive: true });
+const lia = Buffer.concat(readdirSync("lia").sort().filter(n=>n.endsWith(".part")).map(n=>read("lia/"+n)));
+if(Object.keys(JSON.parse(lia).signs).length !== 428) throw Error("Pacote da Lia incompleto");
+write("dist/lia.json",lia);
 copy("../Front_End/src/geo.js", "dist/geo.js");
 copy("../Front_End/src/stories.json", "dist/stories.json");
 mkdirSync("dist/assets");
@@ -49,7 +52,7 @@ for (const path of files.filter((f) => f.endsWith(".mp3")))
 const media = mediaHash.digest("hex").slice(0, 16);
 const version = hash.update(read("worker.js")).digest("hex").slice(0, 16);
 const assets = files.filter(
-  (f) => !f.endsWith(".mp3") && !f.endsWith(".txt") && f != "/index.html",
+  (f) => !f.endsWith(".mp3") && !f.endsWith(".txt") && f != "/index.html" && f !== "/lia.json",
 );
 write(
   "dist/sw.js",

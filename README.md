@@ -13,6 +13,20 @@ README.md           Instalação e funcionamento
 
 Para publicar no Coolify com API e PostgreSQL, selecione Docker Compose e `/compose.coolify.yaml`. Para configurar e testar, consulte [Implantação](IMPLANTACAO.md). Com Node.js 24, execute `node web/build.mjs` e `node web/server.mjs`. Acesse http://localhost:8080. A API é opcional para essa versão.
 
+### Acessibilidade no guia web
+
+- Ao ativar a acessibilidade, as legendas ficam disponíveis no carrossel, em **Conhecer** e em **Salvos**. O botão de acessibilidade do cabeçalho permite desligá-las e ampliar os textos de leitura. As preferências ficam no navegador.
+- Em **Conhecer**, **Audiodescrição** pausa a história e lê a descrição da imagem com a voz em português do dispositivo. O texto fica disponível em **Descrição da imagem** mesmo sem voz instalada. As descrições se referem às imagens exibidas, inclusive às reconstruções ilustrativas.
+- **Libras** abre a Lia, adaptada do modelo Hosana do VLibras. O player antecipa a soletração e ajusta o ritmo da voz. A sincronização é aproximada.
+- **Tela cheia** destaca o avatar com as legendas e os controles do mesmo player. Após 3,2 segundos de reprodução sem interação, os controles desaparecem e o avatar ocupa a área livre ao redor da faixa de legendas, inclusive no modo horizontal. Toque na tela ou mova o mouse para exibi-los. Eles permanecem visíveis durante a pausa e a navegação por teclado. Use **Sair** ou Esc para voltar. Quando o navegador restringe a tela cheia, o player ocupa a área visível da página.
+- Em tela cheia, **Aa** permite escolher o tamanho, o contraste e a posição das legendas. **Superior** coloca o texto acima do avatar e **Inferior** (padrão) o mantém abaixo. Use **OK** para fechar o painel. As preferências ficam neste navegador e se aplicam a todos os atrativos em tela cheia. **CC** mantém o controle separado de exibição das legendas.
+- Em **Aa → Cores**, escolha uma das cinco cores ou abra o seletor multicolorido. A transparência do fundo vai de 0% (opaco) a 100% (transparente). O texto mantém a opacidade e recebe contorno quando o contraste é baixo. Selecionar um dos modos de contraste em **Estilo** restaura as cores e a transparência desse modo.
+- O botão de fechar recolhe a Lia. As dez fichas sem áudio usam resumos preparados localmente.
+
+O modo de acessibilidade começa desligado a cada entrada. O pacote da Lia é montado durante o build e baixado ao abrir Libras. As glosas e expressões precisam de revisão linguística.
+
+Após o build, execute `node --test web/tests/*.test.mjs`. Com o servidor local ativo e o Playwright instalado, execute `python web/tests/browser.py`. O teste simula a voz e verifica o modo sem conexão. Antes da publicação, valide a pronúncia e a leitura com VoiceOver e TalkBack, a sincronização das legendas e a tradução online com pessoas usuárias de Libras, especialmente para os nomes próprios.
+
 ## Executar a API
 
 Use Node.js 22 LTS (22.11 ou superior), npm e PostgreSQL. O exemplo usa Docker Compose para subir o banco local. Os comandos pressupõem um terminal na raiz do projeto.
