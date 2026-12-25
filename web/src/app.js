@@ -888,6 +888,19 @@ function signScreen(deck) {
   const button = deck.querySelector("#fullSigns");
   const adjust = deck.querySelector("#captionStyle");
   const tools = deck.querySelector("#captionTools");
+  const pages = deck.querySelector("#captionPages");
+  const colors = tools.querySelector("#captionColors");
+  const ink = tools.querySelector("#customInk");
+  const fade = tools.querySelector("#backFade");
+  const percent = tools.querySelector("#fadeValue");
+  function selectPage(name) {
+    colors.hidden = name !== "colors";
+    for (const tab of pages.querySelectorAll("button"))
+      tab.setAttribute("aria-pressed", String(tab.dataset.page === name));
+  }
+  pages.onclick = (event) => {
+    if (event.target.dataset.page) selectPage(event.target.dataset.page);
+  };
   const styleKey = "iguide.libras.captionStyle";
   const saved = get(styleKey, {});
   const style = {
@@ -895,7 +908,43 @@ function signScreen(deck) {
     tone: ["high", "light"].includes(saved.tone) ? saved.tone : "default",
     position: saved.position === "top" ? "top" : "bottom",
   };
+  function preset() {
+    style.ink = style.tone === "light" ? "#000000" : "#ffffff";
+    style.fade = style.tone === "default" ? 100 : 0;
+  }
+  preset();
+  if (typeof saved.ink === "string" && /^#[0-9a-f]{6}$/.test(saved.ink))
+    style.ink = saved.ink;
+  if (Number.isInteger(saved.fade) && saved.fade >= 0 && saved.fade <= 100)
+    style.fade = saved.fade;
+
+  // Contorno contrastante quando a cor escolhida se aproxima do fundo.
+  function luminance(rgb) {
+    return rgb.reduce((sum, channel, i) => {
+      const n = channel / 255;
+      const linear = n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+      return sum + linear * [0.2126, 0.7152, 0.0722][i];
+    }, 0);
+  }
   function applyStyle() {
+    const light = style.tone === "light";
+    const alpha = (100 - style.fade) / 100;
+    const bg = light ? 255 : 0;
+    const fg = luminance(style.ink.slice(1).match(/../g).map(n => parseInt(n, 16)));
+    const ratio = Math.min(...[[38, 49, 66], [16, 19, 24]].map(rgb => {
+      const fill = luminance(rgb.map(n => bg * alpha + n * (1 - alpha)));
+      return (Math.max(fg, fill) + 0.05) / (Math.min(fg, fill) + 0.05);
+    }));
+    deck.style.setProperty("--caption-ink", style.ink);
+    deck.style.setProperty("--caption-fill", `rgba(${bg},${bg},${bg},${alpha})`);
+    deck.style.setProperty("--caption-edge", fg > 0.18 ? "#000" : "#fff");
+    deck.classList.toggle("outlineCaption", ratio < 4.5);
+    ink.value = style.ink;
+    fade.value = style.fade;
+    percent.value = style.fade + "%";
+    fade.setAttribute("aria-valuetext", style.fade + "% transparente");
+    ink.parentElement.classList.toggle("customSelected",
+      !tools.querySelector('[data-ink="' + style.ink + '"]'));
     deck.dataset.captionSize = style.size;
     deck.dataset.captionTone = style.tone;
     deck.dataset.captionPosition = style.position;
@@ -903,27 +952,44 @@ function signScreen(deck) {
       const selected =
         option.dataset.size === style.size ||
         option.dataset.tone === style.tone ||
-        option.dataset.position === style.position;
+        option.dataset.position === style.position ||
+        option.dataset.ink === style.ink;
+      if (option.dataset.ink) option.style.setProperty("--ink-sample", option.dataset.ink);
       option.setAttribute("aria-pressed", String(selected));
     }
   }
   applyStyle();
+  ink.oninput = () => {
+    style.ink = ink.value;
+    applyStyle();
+    put(styleKey, style);
+  };
+  fade.oninput = () => {
+    style.fade = fade.valueAsNumber;
+    applyStyle();
+    put(styleKey, style);
+  };
   tools.onclick = (event) => {
     const choice = event.target.closest("button");
     if (!choice) return;
     if (choice.dataset.size) style.size = choice.dataset.size;
-    if (choice.dataset.tone) style.tone = choice.dataset.tone;
+    if (choice.dataset.tone) {
+      style.tone = choice.dataset.tone;
+      preset();
+    }
+    if (choice.dataset.ink) style.ink = choice.dataset.ink;
     if (choice.dataset.position) style.position = choice.dataset.position;
     applyStyle();
     put(styleKey, style);
   };
   function showTools(open) {
+    if (open) selectPage("style");
     tools.hidden = !open;
     adjust.setAttribute("aria-expanded", String(open));
     adjust.textContent = open ? "OK" : "Aa";
     adjust.setAttribute("aria-label", open
       ? "Concluir ajustes das legendas"
-      : "Ajustar tamanho, contraste e posição das legendas");
+      : "Ajustar estilo e cores das legendas");
     reveal();
   }
   adjust.onclick = () => showTools(tools.hidden);
@@ -1131,7 +1197,12 @@ function story(p) {
  <div class="wave" aria-hidden="false"><div class="bars" aria-hidden="true">${peaks[p.id].map((h) => `<i style="height:${h}%"></i>`).join("")}</div><input type="range" min="0" max="1" value="0" step="0.1" aria-label="Posição da narração" disabled></div>
  <div class="clock"><span id="elapsed">0:00</span><span id="duration">–:––</span></div>
  <div class="transport">${jump(-1)}<button id="listenNow" aria-label="Ouvir história">${switchIcon(false)}</button>${jump(1)}</div>
- <div class="linkInfo" hidden><span>Áudio + Libras</span><span id="segment"></span><button type="button" id="captionStyle" aria-label="Ajustar tamanho, contraste e posição das legendas" aria-controls="captionTools" aria-expanded="false">Aa</button><button type="button" id="fullSigns" aria-label="Tela cheia com Libras">${icon("full")} Tela cheia</button></div>
+ <div class="linkInfo" hidden><span>Áudio + Libras</span><span id="segment"></span>
+ <div id="captionPages" role="group" aria-label="Ajustes das legendas">
+   <button type="button" data-page="style" aria-pressed="true">Estilo</button>
+   <button type="button" data-page="colors" aria-pressed="false">Cores</button>
+ </div>
+ <button type="button" id="captionStyle" aria-label="Ajustar estilo e cores das legendas" aria-controls="captionTools" aria-expanded="false">Aa</button><button type="button" id="fullSigns" aria-label="Tela cheia com Libras">${icon("full")} Tela cheia</button></div>
  <div class="subtitles" hidden></div>
  <div id="captionTools" hidden>
    <div role="group" aria-label="Tamanho da legenda">
@@ -1150,6 +1221,19 @@ function story(p) {
      <span>Posição</span>
      <button type="button" data-position="top">Superior</button>
      <button type="button" data-position="bottom">Inferior</button>
+   </div>
+   <div id="captionColors" hidden>
+     <div id="inkLabel">Cor do texto</div>
+     <div class="inkChoices" role="group" aria-labelledby="inkLabel">
+       <button type="button" data-ink="#ffffff" aria-label="Branco"></button>
+       <button type="button" data-ink="#ffda52" aria-label="Amarelo"></button>
+       <button type="button" data-ink="#77dcff" aria-label="Azul claro"></button>
+       <button type="button" data-ink="#82efba" aria-label="Verde menta"></button>
+       <button type="button" data-ink="#000000" aria-label="Preto"></button>
+       <label class="pickInk" title="Cor personalizada"><input type="color" id="customInk" aria-label="Cor personalizada do texto"></label>
+     </div>
+     <label for="backFade">Transparência do fundo <output id="fadeValue" for="backFade"></output></label>
+     <input id="backFade" type="range" min="0" max="100" step="1">
    </div>
  </div>
  <div class="accessControls">

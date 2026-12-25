@@ -778,3 +778,89 @@ html.watching body {
   }
   .deck.cinema:has(#captionTools:not([hidden])) .linkInfo { margin-bottom: 2px }
 }
+
+#captionPages { display: none }
+.deck.cinema:has(#captionTools:not([hidden])) .linkInfo > span { display: none }
+.deck.cinema:has(#captionTools:not([hidden])) #captionPages {
+  display: flex;
+  background: #ffffff12;
+  border-radius: 24px;
+  padding-inline: 2px;
+}
+#captionPages button {
+  background: transparent;
+  color: #dbe4ef;
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 clamp(10px, 3vw, 18px);
+}
+#captionPages [aria-pressed="true"] { background: #ffffff25; color: white }
+#captionTools:has(#captionColors:not([hidden])) > [role="group"] { display: none }
+#captionColors:not([hidden]) {
+  grid-column: 1 / -1;
+  display: grid;
+  padding: 4px 6px 0;
+  color: #eef2f7;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.3;
+}
+#captionColors .inkChoices {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0;
+  margin: 1px 0 7px;
+}
+#captionColors .inkChoices button, .pickInk {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: transparent;
+  cursor: pointer;
+}
+.inkChoices button::before, .pickInk::before {
+  content: "";
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ink-sample);
+  border: 1px solid #fff5;
+}
+.inkChoices [aria-pressed="true"]::before, .customSelected::before {
+  outline: 2px solid #b5dfff;
+  outline-offset: 3px;
+}
+.pickInk::before {
+  background: conic-gradient(#ff6e94, #ffda52, #82efba, #77dcff, #a887ff, #ff6e94);
+}
+.pickInk.customSelected::before { background: var(--caption-ink) }
+.pickInk input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer }
+.pickInk:focus-within { outline: 2px solid #82c7ff; border-radius: 12px }
+#captionColors label[for="backFade"] { display: flex; justify-content: space-between }
+#fadeValue { color: #a9d4ff; font-variant-numeric: tabular-nums }
+#backFade { height: 44px; width: 100%; margin: 0; accent-color: #92caff; cursor: pointer }
+.deck.cinema[data-caption-tone] .linkInfo:not([hidden]) + .subtitles {
+  color: var(--caption-ink);
+  background-color: var(--caption-fill);
+}
+.deck.cinema.outlineCaption .subtitles {
+  text-shadow: -1px -1px var(--caption-edge), 1px -1px var(--caption-edge),
+    -1px 1px var(--caption-edge), 1px 1px var(--caption-edge),
+    0 0 3px var(--caption-edge);
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  #captionColors:not([hidden]) { padding-top: 0; font-size: 13px }
+  #captionColors .inkChoices { margin: 0 }
+  #captionColors #inkLabel { position: absolute; clip-path: inset(50%) }
+}
+#captionPages button:focus-visible, #backFade:focus-visible {
+  outline: 2px solid #92caff;
+  outline-offset: -3px;
+  border-radius: 22px;
+}
