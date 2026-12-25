@@ -864,3 +864,13 @@ html.watching body {
   outline-offset: -3px;
   border-radius: 22px;
 }
+
+html:not(.accessOn) :is(.accessControls,.librasLink,.subtitles,#voiceStatus,#librasStatus,#guideLibrasStatus,#signDock,#accessPanel){display:none!important}
+#accessChoice{width:min(400px,calc(100% - 32px));box-sizing:border-box;padding:26px;border:none;border-radius:26px;color:#142237;background:white;box-shadow:0 22px 68px #09172e36;text-align:left}
+#accessChoice::backdrop{background:#08192a88;backdrop-filter:blur(6px)}
+#accessChoice h2{font:700 25px/1.15 system-ui;letter-spacing:-.035em;margin:0}
+#accessChoice p{font:400 16px/1.48 system-ui;color:#475569;margin:14px 0 22px}
+#accessChoice button,#accessPanel #disableAccess{display:block;width:100%;min-height:48px;font:600 15px system-ui;border-radius:18px;border:0;background:#edf2f7;color:#142237;padding:12px;margin-top:10px}
+#accessChoice #enableAccess{background:#075fc6;color:white}
+#accessChoice button:focus-visible{outline:3px solid #095cb7;outline-offset:3px}
+#accessPanel #disableAccess{color:#a51b2c}

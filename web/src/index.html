@@ -66,11 +66,18 @@
       <p>Carregando o guia de Cabrobó…</p>
       <noscript>Ative o JavaScript para usar o guia.</noscript>
     </main>
+    <dialog id="accessChoice" aria-labelledby="choiceTitle" aria-describedby="choiceText">
+      <h2 id="choiceTitle">Ativar o modo de acessibilidade?</h2>
+      <p id="choiceText">Mostre as opções de legendas, audiodescrição e Libras nos atrativos. Você pode mudar sua escolha a qualquer momento no botão Acessibilidade.</p>
+      <button id="skipAccess" type="button" autofocus>Continuar sem ativar</button>
+      <button id="enableAccess" type="button">Ativar acessibilidade</button>
+    </dialog>
     <dialog id="accessPanel" aria-labelledby="accessTitle">
       <div class="line">
         <h2 id="accessTitle">Acessibilidade</h2>
         <button aria-label="Fechar acessibilidade">×</button>
       </div>
+      <button type="button" id="disableAccess">Desativar acessibilidade</button>
       <button data-preference="captions">Legendas das histórias</button>
       <button data-preference="largeText">Ampliar textos de leitura</button>
       <p>

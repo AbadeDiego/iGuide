@@ -16,7 +16,7 @@ let activePlayer;
 let activePlace;
 
 function updatePreferences() {
-  document.documentElement.classList.toggle("largeText", preferences.largeText);
+  document.documentElement.classList.toggle("largeText", accessEnabled && preferences.largeText);
   for (const button of document.querySelectorAll("[data-preference]")) {
     button.setAttribute(
       "aria-pressed",
@@ -26,7 +26,33 @@ function updatePreferences() {
   refresh();
 }
 
-document.querySelector("#access").onclick = () => panel.showModal();
+const choice = document.querySelector("#accessChoice");
+const accessButton = document.querySelector("#access");
+let accessEnabled = false;
+function chooseAccess(enabled) {
+  accessEnabled = enabled;
+  if (!enabled) {
+    stopDescription();
+    stopLibras();
+    for (const id of ["voiceStatus","librasStatus","guideLibrasStatus"]) {
+      const box = document.getElementById(id);
+      if (box) box.textContent = "";
+    }
+  }
+  panel.close();
+  choice.close();
+  document.documentElement.classList.toggle("accessOn", enabled);
+  accessButton.setAttribute("aria-pressed", String(enabled));
+  updatePreferences();
+  accessButton.focus({preventScroll:true});
+}
+accessButton.setAttribute("aria-pressed","false");
+accessButton.onclick = () => (accessEnabled ? panel : choice).showModal();
+document.querySelector("#enableAccess").onclick = () => chooseAccess(true);
+document.querySelector("#skipAccess").onclick = () => chooseAccess(false);
+document.querySelector("#disableAccess").onclick = () => chooseAccess(false);
+choice.addEventListener("cancel",event=>{event.preventDefault();chooseAccess(false)});
+window.addEventListener("pageshow",()=>{if(!accessEnabled&&!choice.open)choice.showModal()},{once:true});
 panel.querySelector("button").onclick = () => panel.close();
 document.addEventListener("click", (e) => {
   const target = e.target.closest("[data-preference]");
@@ -39,7 +65,7 @@ document.addEventListener("click", (e) => {
 });
 
 document.addEventListener("click", (event) => {
-  if (!event.target.closest(".librasLink")) return;
+  if (!accessEnabled || !event.target.closest(".librasLink")) return;
   panel.close();
   if (!activePlace) {
     const hint = document.querySelector("#guideLibrasStatus");
@@ -81,7 +107,7 @@ export function captionPlayer(audio, currentPlace, box) {
     const link = linked(audio);
     let text = "";
     if (
-      preferences.captions &&
+      accessEnabled && preferences.captions &&
       !audio.hasAttribute("data-describing") &&
       audio.hasAttribute("src") &&
       !audio.error &&
