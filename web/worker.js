@@ -18,7 +18,7 @@ self.addEventListener("fetch", (event) => {
     url = new URL(req.url);
   if (url.origin !== location.origin || req.method !== "GET") return;
   const path = url.pathname === "/index.html" ? "/" : url.pathname;
-  if(path==="/lia.json"){
+  if(path.startsWith("/lia/")){
     event.respondWith((async()=>{
       const cache=await caches.open(release);
       const hit=await cache.match(path);

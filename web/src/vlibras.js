@@ -2,9 +2,49 @@ import { linkPlayback } from "./sync.js";
 import { cues } from "./cues.js";
 import { get, put } from "./catalog.js";
 // VLibras local. Modelo Lia adaptado sobre Hosana. Motor e sinais do VLibras.
-// O pacote local é solicitado apenas ao ativar Libras.
 let current;
-let library;
+const pending = new Map();
+function resource(url) {
+  if (!pending.has(url)) {
+    const task = fetch(url, { signal: AbortSignal.timeout?.(120000) }).then(response => {
+      if (!response.ok) throw Error("Lia");
+      return url.endsWith(".json") ? response.json() : response.blob();
+    }).catch(error => {
+      pending.delete(url);
+      throw error;
+    });
+    pending.set(url, task);
+  }
+  return pending.get(url);
+}
+
+async function loadLibrary(id) {
+  const manifest = await resource("/lia.json");
+  const assets = {}, signs = Object.create(null);
+  const groups = [manifest.common, manifest.packs[id]].filter(Boolean);
+  await Promise.all([
+    ...Object.entries(manifest.assets).map(async ([name,url]) => {
+      assets[name] = await resource(url);
+    }),
+    ...groups.map(async ({url, offsets, size}) => {
+      const blob = await resource(url);
+      if (blob.size !== size) {
+        pending.delete(url);
+        throw Error("Sinais incompletos");
+      }
+      for (const [word, [start,end]] of Object.entries(offsets))
+        signs[word] = blob.slice(start,end);
+    })
+  ]);
+  return { ...manifest, assets, signs };
+}
+
+export function warmLia(place) {
+  const network = navigator.connection;
+  if (network?.saveData || network?.effectiveType?.includes("2g")) return;
+  loadLibrary(place?.id).catch(() => {});
+}
+
 function status(text) {
   const label = document.querySelector('#librasStatus') || document.querySelector('#guideLibrasStatus');
   if (label) label.textContent = text;
@@ -56,16 +96,14 @@ export async function openLibras(place, audio) {
     frame.src="/lia.html";
   });
   dock.append(toolbar,frame,progress);
+  let library;
   try {
-    const signal=abort.signal;
-    const timeout=setTimeout(()=>abort.abort(),120000);
-    session.timeout=timeout;
-    const payload=library || fetch("/lia.json",{signal}).then(response=>{
-      if(!response.ok) throw Error("Lia");
-      return response.json();
+    const deadline = new Promise((_,reject) => {
+      session.timeout = setTimeout(() => reject(Error("Tempo esgotado")),120000);
     });
-    const [,bundle]=await Promise.all([loaded,payload]);
-    clearTimeout(timeout);
+    const payload = Promise.race([Promise.all([loaded,loadLibrary(place.id)]),deadline]);
+    const [,bundle] = await payload;
+    clearTimeout(session.timeout);
     if(current!==session)return;
     library=bundle;
   } catch {
@@ -102,10 +140,8 @@ export async function openLibras(place, audio) {
       const {assets, signs, summaries} = library;
       function file(key, data, type="application/octet-stream") {
         if(!session.urls.has(key)) {
-          const raw = atob(data || "");
-          const bytes = new Uint8Array(raw.length);
-          for(let i=0;i<bytes.length;i++) bytes[i]=raw.charCodeAt(i);
-          session.urls.set(key,URL.createObjectURL(new Blob([bytes],{type})));
+          const blob = data ? data.slice(0,data.size,type) : new Blob([],{type});
+          session.urls.set(key,URL.createObjectURL(blob));
         }
         return session.urls.get(key);
       }

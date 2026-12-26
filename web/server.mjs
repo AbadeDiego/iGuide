@@ -10,6 +10,7 @@ const types = {
   ".css": "text/css",
   ".js": "text/javascript",
   ".json": "application/json",
+  ".bin": "application/octet-stream",
   ".webmanifest": "application/manifest+json",
   ".svg": "image/svg+xml",
   ".webp": "image/webp",
@@ -100,6 +101,7 @@ const server = http.createServer(async (req, res) => {
   }
   const file = files.get(route === "/api/v1/stories" ? "/stories.json" : route);
   if (!file) return send(404);
+  if (route.startsWith("/lia/")) res.setHeader("Cache-Control","public, max-age=31536000, immutable");
   const { type, etag, bytes, gz } = file;
   res.setHeader("Content-Type", type);
   res.setHeader("ETag", etag);

@@ -1,5 +1,5 @@
 import { linked } from "./sync.js";
-import { openLibras, stopLibras } from "./vlibras.js";
+import { openLibras, stopLibras, warmLia } from "./vlibras.js";
 import { get, put } from "./catalog.js";
 import { descriptions } from "./descriptions.js";
 import { cues } from "./cues.js";
@@ -31,6 +31,7 @@ const accessButton = document.querySelector("#access");
 let accessEnabled = false;
 function chooseAccess(enabled) {
   accessEnabled = enabled;
+  if (enabled) warmLia(activePlace);
   if (!enabled) {
     stopDescription();
     stopLibras();
@@ -92,6 +93,7 @@ export function clearAccess(place) {
   stopLibras();
   activePlayer = null;
   activePlace = place;
+  if (accessEnabled && place) warmLia(place);
   refresh = stopDescription = () => {};
   document.querySelector("#guideLibrasStatus").textContent = "";
 }

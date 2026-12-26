@@ -137,12 +137,20 @@ test("A tela dos atrativos permite o VLibras e limita o CDN ao projeto oficial",
 
 test("Lia local com 428 sinais, 10 resumos e carregamento sob demanda",async()=>{
   const data=JSON.parse(readFileSync(new URL("../dist/lia.json",import.meta.url)));
-  assert.equal(Object.keys(data.signs).length,428);
+  const groups = [data.common, ...Object.values(data.packs)];
+  assert.equal(Object.keys(data.packs).length,23);
+  assert.equal(new Set(groups.flatMap(g => Object.keys(g.offsets))).size,428);
+  for (const group of groups) {
+    const response = await fetch(origin + group.url);
+    assert.equal(response.status,200);
+    assert.match(response.headers.get("cache-control"),/immutable/);
+    assert.equal((await response.arrayBuffer()).byteLength,group.size);
+  }
   assert.equal(Object.keys(data.summaries).length,10);
   assert.ok(data.assets["playerweb.data.unityweb"]);
   assert.ok(data.durations["CABROBÓ"]>0);
   const response=await fetch(origin+"/lia.html");
   assert.equal(response.status,200);
   assert.match(response.headers.get("content-security-policy"),/frame-ancestors 'self'/);
-  assert.doesNotMatch((await (await fetch(origin+"/sw.js")).text()).split(";")[0],/lia\.json/);
+  assert.doesNotMatch((await (await fetch(origin+"/sw.js")).text()).split(";")[0],/\.bin/);
 });
