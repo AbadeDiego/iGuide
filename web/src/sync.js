@@ -14,6 +14,8 @@ export function linkPlayback(audio, track, avatar, onFailure, library) {
   let startIndex=0, speed=1, target=1, lastTune=0, sent=0;
   let positions=[], segments=[], work=[], duration=0;
   const tokens=words.flat();
+  // Um único fator para a voz e os sinais preserva o alinhamento dos dois relógios.
+  const tempo = .82;
   let requested=audio.playbackRate, pacing=1, goal=1, lastVoice=0;
   const originalPitch=audio.preservesPitch;
   audio.preservesPitch=true;
@@ -42,7 +44,7 @@ export function linkPlayback(audio, track, avatar, onFailure, library) {
     lastVoice=now;
     const limit=.104*elapsed;
     pacing+=clamp(goal-pacing,-limit,limit);
-    const rate=requested*pacing;
+    const rate=requested*tempo*pacing;
     if(Math.abs(audio.playbackRate-rate)>.005)audio.playbackRate=rate;
   }
   function plan(){
@@ -82,13 +84,13 @@ export function linkPlayback(audio, track, avatar, onFailure, library) {
     const correction=Math.sign(lag)*Math.max(0,Math.abs(lag)-.14);
     const nearName=Array.from({length:9},(_,i)=>k+i).some(j=>spell(j)&&positions[j]-positions[k]<7);
     const lead=nearName ? .26 : 0;
-    return clamp(requested*(forecast(k)+lead+clamp(correction*.44,-.91,.86)),.7,2.94);
+    return tempo*clamp(requested*(forecast(k)+lead+clamp(correction*.44,-.91,.86)),.7,2.94);
   }
   function setSpeed(){
     plan();
     anticipate(bounds[startIndex],0);
     pacing=goal;
-    audio.playbackRate=requested*pacing;
+    audio.playbackRate=requested*tempo*pacing;
     speed=sent=target=desired(bounds[startIndex],0);
     lastTune=performance.now();
     avatar()?.setSpeed(speed);
@@ -107,8 +109,8 @@ export function linkPlayback(audio, track, avatar, onFailure, library) {
     if(dt<.066)return;
     lastTune=now;
     voice(now);
-    const step=.48*dt;
-    speed+=clamp((target-speed)*(1-Math.exp(-dt/.46)),-step,step);
+    const step=.34*dt;
+    speed+=clamp((target-speed)*(1-Math.exp(-dt/.58)),-step,step);
     if(Math.abs(speed-sent)>.012){
       sent=speed;
       avatar()?.setSpeed(sent);
@@ -278,7 +280,7 @@ export function linkPlayback(audio, track, avatar, onFailure, library) {
     get nominalRate(){return requested},
     changeRate(value){
       requested=value;
-      audio.playbackRate=value*pacing;
+      audio.playbackRate=value*tempo*pacing;
       const c=avatar()?.countGloss;
       if(signing && c?.max)tune(c.count,c.max);
     },

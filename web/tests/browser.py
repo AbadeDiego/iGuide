@@ -138,7 +138,9 @@ with sync_playwright() as pw:
     page.click('main .librasLink')
     expect(page.locator('#signDock iframe')).to_be_visible()
     wait_until("document.querySelector('#signDock iframe')?.contentWindow.vlibras?.countGloss.count > 0",attempts=2400)
-    expect(page.locator('.localTools select').first).to_have_value('hosana')
+    expect(page.locator('.localTools strong')).to_contain_text('Lia')
+    expect(page.locator('.localTools select')).to_have_count(1)
+    assert 0.64 < page.evaluate('document.querySelector("audio").playbackRate') <= 0.82
     page.click('#fullSigns')
     expect(page.locator('.deck')).to_have_class(__import__('re').compile('cinema'))
     page.locator('#listenNow').evaluate('b=>b.click()')

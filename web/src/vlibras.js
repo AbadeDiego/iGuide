@@ -37,16 +37,13 @@ export async function openLibras(place, audio) {
   frame.title = "VLibras · Tradução em Língua Brasileira de Sinais";
   const toolbar = document.createElement("div");
   toolbar.className = "localTools";
-  toolbar.innerHTML = '<strong>iGuide</strong><select aria-label="Personagem de Libras" disabled><option value="hosana">Lia</option><option value="icaro">Ícaro</option><option value="guga">Guga</option></select><button type="button" aria-label="Fechar Libras">×</button>';
+  toolbar.innerHTML = '<strong>iGuide · Lia</strong><button type="button" aria-label="Fechar Libras">×</button>';
   toolbar.querySelector("button").onclick = () => {stopLibras();trigger?.focus()};
-  const selection = toolbar.querySelector("select");
   const quality = document.createElement("select");
   quality.setAttribute("aria-label","Qualidade do avatar");
   quality.innerHTML = '<option value="low">Leve</option><option value="high">Nítido</option>';
   quality.value = get("iguide.render", "low")==="high" ? "high":"low";
-  toolbar.insertBefore(quality,selection.nextSibling);
-  const chosen = get("iguide.lia.avatar","hosana");
-  if (["icaro","hosana","guga"].includes(chosen)) selection.value = chosen;
+  toolbar.insertBefore(quality,toolbar.querySelector("button"));
   const progress = document.createElement("div");
   progress.className="localLoad";
   progress.setAttribute("role","status");
@@ -189,7 +186,7 @@ export async function openLibras(place, audio) {
               else if(player.status==="paused")player.play();
               else player.play(summary);
             };
-            toolbar.insertBefore(control,selection);
+            toolbar.insertBefore(control,quality);
             control.disabled=true;
           }
           view.onPlayingStateChange=(playing,paused,_,loading)=>{
@@ -207,15 +204,13 @@ export async function openLibras(place, audio) {
             setTimeout(()=>{
               if(current!==session)return;
               clearTimeout(session.timeout);
-              send("Change",selection.value);
+              send("Change","hosana");
               send("setSubtitlesState",0);
-              selection.disabled=false;
-              selection.onchange=()=>{send("Change",selection.value);put("iguide.lia.avatar",selection.value)};
               doc.querySelector("canvas")?.addEventListener("webglcontextlost",()=>fail("O navegador interrompeu o motor 3D. Toque em Libras para reiniciar."),{once:true});
               dock.classList.remove("loading");
               progress.remove();
               if(session.link)session.link.ready();
-              else if(summary){control.disabled=false;player.play(summary)}
+              else if(summary){control.disabled=false;player.setSpeed(.82);player.play(summary)}
               else fail("Esta ficha não tem tradução preparada.");
             },500);
           };
